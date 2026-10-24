@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { money } from './lib/core.js';
-import { fmtDate } from './ui.jsx';
+import { fmtDate, CatGlyph } from './ui.jsx';
 
 const EASE = [0.23, 1, 0.32, 1];
 
@@ -48,7 +48,7 @@ export function Donut({ data, currency, total }) {
         {data.slice(0, 6).map((d) => (
           <button key={d.id} className="legend-item" onClick={() => setActive(active === d.id ? null : d.id)} style={{ opacity: active && active !== d.id ? 0.45 : 1, transition: 'opacity 160ms ease' }}>
             <span className="dot" style={{ background: d.color }} />
-            <span className="name">{d.icon} {d.label}</span>
+            <span className="name"><CatGlyph c={d} /> {d.label}</span>
             <span className="pct">{Math.round(d.pct * 100)}%</span>
           </button>
         ))}

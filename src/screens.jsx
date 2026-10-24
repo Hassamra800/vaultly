@@ -4,7 +4,7 @@ import {
   CATEGORIES, totals, inRange, periodRange, byCategory, monthlySeries, dailySeries,
   budgetStatus, insights, money, parseAmount, loanTotals,
 } from './lib/core.js';
-import { Icon, Money, TxnRow, Tabs, Progress, CatIcon, Sheet, fmtDate, stagger } from './ui.jsx';
+import { Icon, Money, TxnRow, Tabs, Progress, CatIcon, CatGlyph, Sheet, fmtDate, stagger } from './ui.jsx';
 import { Donut, MonthBars, DailyTrend } from './charts.jsx';
 
 const Item = ({ children, ...rest }) => <motion.div variants={stagger.item} {...rest}>{children}</motion.div>;
@@ -68,7 +68,7 @@ export function Home({ state, user, onAdd, onEdit, go }) {
         <Item key={b.id} className={'alert ' + (b.ratio >= 1 ? 'alert-critical' : 'alert-warning')}>
           <Icon name="alert" width="18" height="18" style={{ flex: 'none', marginTop: 1 }} />
           <span>
-            <strong>{b.icon} {b.label}</strong>{' '}
+            <strong><CatGlyph c={b} /> {b.label}</strong>{' '}
             {b.ratio >= 1
               ? `is over budget by ${money(b.used - b.limit, currency)}.`
               : `has used ${Math.round(b.ratio * 100)}% of its monthly budget.`}
@@ -348,7 +348,7 @@ export function Budgets({ state, setBudget }) {
           <Item className="chips">
             {unset.map((c) => (
               <button key={c.id} className="chip glass" onClick={() => setEditing(c.id)}>
-                <span className="e" aria-hidden="true">{c.icon}</span>{c.label}
+                <span className="e" aria-hidden="true"><CatGlyph c={c} /></span>{c.label}
               </button>
             ))}
           </Item>

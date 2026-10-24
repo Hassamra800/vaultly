@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Original "tycoon" savings icon: top hat, monocle, handlebar moustache, gold coin -->
+  <circle cx="31" cy="37" r="15" fill="#F6C9A0"/>
+  <ellipse cx="16.5" cy="38" rx="2.5" ry="3.5" fill="#EDB78C"/>
+  <ellipse cx="45.5" cy="38" rx="2.5" ry="3.5" fill="#EDB78C"/>
+  <rect x="11" y="21" width="40" height="5" rx="2.5" fill="#1E293B"/>
+  <rect x="18.5" y="4" width="25" height="19" rx="3" fill="#1E293B"/>
+  <rect x="18.5" y="15.5" width="25" height="4" fill="#D94F4F"/>
+  <rect x="21" y="6" width="4" height="9" rx="2" fill="#475569" opacity=".6"/>
+  <path d="M21 31.5q3-2 6 0M35 31q3-2 6 0" stroke="#94A3B8" stroke-width="1.6" stroke-linecap="round" fill="none"/>
+  <circle cx="24.5" cy="34.5" r="1.8" fill="#1E293B"/>
+  <circle cx="37.5" cy="34.5" r="4.3" fill="#E0F2FE" fill-opacity=".45" stroke="#C98A12" stroke-width="1.8"/>
+  <circle cx="37.5" cy="34.5" r="1.8" fill="#1E293B"/>
+  <path d="M41.5 36.5q3.5 5 1.5 11" stroke="#C98A12" stroke-width="1.1" fill="none"/>
+  <ellipse cx="31" cy="39.5" rx="2.8" ry="2.3" fill="#E9A57E"/>
+  <path d="M31 42.5c-2.5-2-7.5-2.5-10.5.5-1.8 1.8-4.6 1.6-5.7-.2.6 4.2 6 5.6 10 3.6 2.8-1.2 4.6-2.2 6.2-3.9 1.6 1.7 3.4 2.7 6.2 3.9 4 2 9.4.6 10-3.6-1.1 1.8-3.9 2-5.7.2-3-3-8-2.5-10.5-.5z" fill="#F8FAFC" stroke="#CBD5E1" stroke-width=".8"/>
+  <circle cx="50" cy="50" r="11" fill="#F2B84B" stroke="#C98A12" stroke-width="2.4"/>
+  <circle cx="50" cy="50" r="7.5" fill="none" stroke="#E0A030" stroke-width="1"/>
+  <path d="M53 46.3c-1-.9-2.2-1.3-3.4-1.2-1.7.1-2.9 1-2.9 2.3 0 2.9 6.6 1.6 6.6 4.8 0 1.4-1.4 2.4-3.3 2.4-1.4 0-2.7-.5-3.6-1.4M50 43.5v13" stroke="#8A5A00" stroke-width="1.7" stroke-linecap="round" fill="none"/>
+</svg>

@@ -63,11 +63,14 @@ export function Money({ value, currency, className, sign, compact }) {
   return <span ref={ref} className={className}>{money(prev.current, currency, { sign, compact })}</span>;
 }
 
+/** A category's glyph: its drawn image when it has one, otherwise its emoji. */
+export const CatGlyph = ({ c }) => (c.img ? <img src={c.img} alt="" className="cat-img" draggable="false" /> : c.icon);
+
 export function CatIcon({ id, size }) {
   const c = catOf(id);
   return (
     <span className="cat-ico" style={{ background: c.color + '26', ...(size && { width: size, height: size }) }} aria-hidden="true">
-      {c.icon}
+      <CatGlyph c={c} />
     </span>
   );
 }

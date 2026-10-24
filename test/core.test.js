@@ -33,6 +33,7 @@ test('cleanText strips control + bidi override chars and clamps', () => {
 
 test('cleanTxn rejects malformed transactions', () => {
   assert.ok(cleanTxn(T()));
+  assert.equal(cleanTxn(T({ category: 'savings' })).category, 'savings');
   for (const bad of [
     T({ type: 'transfer' }), T({ amount: 10.5 }), T({ amount: -1 }), T({ amount: 0 }), T({ amount: Number.MAX_SAFE_INTEGER }),
     T({ amount: '1000' + 'x' }), T({ category: 'salary' }) /* income cat on expense */, T({ category: '__proto__' }),

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CATEGORIES, NOTE_MAX, parseAmount, cleanText, isDate, todayISO, newId, money } from './lib/core.js';
-import { Sheet, Tabs, Icon } from './ui.jsx';
+import { Sheet, Tabs, Icon, CatGlyph } from './ui.jsx';
 
 /** draft: null (closed) | { type } (new) | txn (edit) */
 export default function TxnSheet({ draft, currency, balance, onSave, onDelete, onClose }) {
@@ -103,7 +103,7 @@ function Form({ draft, currency, balance, onSave, onDelete }) {
         <div className="chips" role="group" aria-labelledby="cat-lbl">
           {CATEGORIES[type].map((c) => (
             <button type="button" key={c.id} className="chip" aria-pressed={category === c.id} onClick={() => setCategory(c.id)}>
-              <span className="e" aria-hidden="true">{c.icon}</span>
+              <span className="e" aria-hidden="true"><CatGlyph c={c} /></span>
               {c.label}
             </button>
           ))}

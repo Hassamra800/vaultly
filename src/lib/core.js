@@ -13,6 +13,7 @@ export const CATEGORIES = {
     { id: 'fun', label: 'Fun', icon: '🎮', color: '#E36FAE' },
     { id: 'family', label: 'Family', icon: '👪', color: '#00A89A' },
     { id: 'gifts', label: 'Gifts', icon: '🎁', color: '#F08A4B' },
+    { id: 'savings', label: 'Savings', icon: '🎩', img: './tycoon.svg', color: '#D4A017' } /* img: drawn icon; icon = text fallback for <option> */,
     { id: 'other', label: 'Other', icon: '📦', color: '#405B70' },
   ],
   income: [

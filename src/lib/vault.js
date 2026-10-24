@@ -170,13 +170,20 @@ export async function unlockWithSecret(secret, blob) {
   }
 }
 
-/** Re-wrap the DEK under a new password. The data and the biometric wrap stay valid (same DEK). */
+/**
+ * Verify the current password, then rotate to a brand-new DEK wrapped by the new password.
+ * Rotation matters: anyone holding the old password + an old copy of storage must not be able to
+ * read data written after the change. The caller saves state with the returned session (re-encrypting
+ * everything under the new DEK) and must drop the biometric wrap, which sealed the old DEK.
+ */
 export async function changePassword(session, current, next) {
   const problem = passwordProblem(next, session.header.user);
   if (problem) throw new Error(problem);
-  const raw = await unwrapRaw(session.header.user, current, session.header);
+  (await unwrapRaw(session.header.user, current, session.header)).fill(0); // proves the current password
+  const raw = rand(32);
   try {
-    return { dek: session.dek, header: await wrap(raw, session.header.user, next) };
+    clearBio();
+    return { dek: await importDek(raw), header: await wrap(raw, session.header.user, next) };
   } finally {
     raw.fill(0);
   }

@@ -185,7 +185,7 @@ test('biometric storage rejects malformed records', () => {
   }
 });
 
-test('change password: old one stops working, data + biometric key survive', async () => {
+test('change password: rotates the data key; old password, old key copies and fingerprint wrap all stop working', async () => {
   reset();
   const state = cleanState({ txns: [T({ note: 'KEEP' })] });
   const s1 = await vault.createAccount('hassam', 'Old-pass-123', state);
@@ -193,12 +193,20 @@ test('change password: old one stops working, data + biometric key survive', asy
   await assert.rejects(vault.changePassword(s1, 'wrong', 'New-pass-456'), /wrong/);
   mem.delete('budget.lock');
   await assert.rejects(vault.changePassword(s1, 'Old-pass-123', 'short'), /at least/);
+  const oldBlob = blobNow();
+  vault.setBio({ ct: 'x', iv: 'y' });
   const s2 = await vault.changePassword(s1, 'Old-pass-123', 'New-pass-456');
+  assert.equal(vault.getBio(), null, 'biometric wrap dropped on password change');
   await vault.save(state, s2);
   await assert.rejects(vault.login('hassam', 'Old-pass-123', blobNow()), /wrong/);
   mem.delete('budget.lock');
   assert.equal((await vault.login('hassam', 'New-pass-456', blobNow())).state.txns[0].note, 'KEEP');
-  assert.equal((await vault.unlockWithSecret(secret, blobNow())).state.txns[0].note, 'KEEP', 'fingerprint still works');
+  // attacker with the OLD password + OLD storage copy recovers the old key...
+  const { session: stolen } = await vault.login('hassam', 'Old-pass-123', oldBlob);
+  const oldKey = await vault.exportKeyForBiometric(stolen, 'Old-pass-123');
+  assert.equal(oldKey, secret);
+  // ...but it no longer opens anything written after the change
+  await assert.rejects(vault.unlockWithSecret(oldKey, blobNow()), /wrong/, 'old data key cannot read new data');
 });
 
 test('fresh IV per save; plaintext writes impossible', async () => {

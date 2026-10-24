@@ -184,9 +184,12 @@ export default function App() {
   const changePassword = async (current, next) => {
     const sess = await vault.changePassword(session.current, current, next);
     await saving.current;
-    await vault.save(state, sess);
+    await vault.save(state, sess); // re-encrypts everything under the new key
     session.current = sess;
-    toast.success('Password changed');
+    const hadBio = bio.on;
+    await bioDisable().catch(() => {}); // its Keystore key sealed the old data key
+    setBio((b) => ({ ...b, on: false }));
+    toast.success(hadBio ? 'Password changed. Turn fingerprint unlock back on in Settings.' : 'Password changed');
   };
 
   const eraseAll = async () => {

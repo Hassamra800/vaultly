@@ -106,7 +106,7 @@ export default function Settings({ state, update, user, bio, onEnableBio, onDisa
         )}
         <button className="setting" onClick={() => setSheet('password')}>
           <span className="s-ico"><Icon name="key" /></span>
-          <span className="meta"><strong>Change password</strong><small>Your fingerprint unlock keeps working</small></span>
+          <span className="meta"><strong>Change password</strong><small>{bio.on ? 'You’ll need to turn fingerprint unlock on again' : 'Re-encrypts all your data with a new key'}</small></span>
         </button>
         <button className="setting" onClick={lockNow}>
           <span className="s-ico"><Icon name="lock" /></span>

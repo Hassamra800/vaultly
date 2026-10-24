@@ -81,7 +81,8 @@ export default function App() {
 
   const lock = useCallback(() => {
     if (!session.current) return;
-    saving.current.then(() => {
+    // finally: a failed write must never stop the app from locking
+    saving.current.finally(() => {
       const res = vault.load();
       session.current = null;
       dirty.current = false;
@@ -185,10 +186,17 @@ export default function App() {
     toast('Fingerprint unlock turned off');
   };
   const changePassword = async (current, next) => {
-    const sess = await vault.changePassword(session.current, current, next);
+    const prev = session.current;
+    const sess = await vault.changePassword(prev, current, next);
     session.current = sess; // install first: any queued write from now on uses the new key
-    saving.current = saving.current.then(() => vault.save(stateRef.current, sess)); // re-encrypt under the new key
-    await saving.current;
+    const write = saving.current.then(() => vault.save(stateRef.current, sess)); // re-encrypt under the new key
+    saving.current = write.catch(() => {}); // the shared chain must never stay rejected (lock() waits on it)
+    try {
+      await write; // ...but the caller still sees the failure
+    } catch (err) {
+      session.current = prev; // disk still holds the old password's vault: keep memory consistent with it
+      throw new Error('Could not save — your password was not changed.');
+    }
     const hadBio = bio.on;
     await bioDisable().catch(() => {}); // its Keystore key sealed the old data key
     setBio((b) => ({ ...b, on: false }));

@@ -349,3 +349,36 @@ export function insights(txns, [from, to], today = todayISO()) {
     biggest,
   };
 }
+
+/**
+ * Data for the spending/transactions combo chart.
+ *   mode 'month': one point per day of today's month (future days flagged)
+ *   mode 'year':  one point per month, last 12 months
+ * Each point: { key, label, showLabel, spent, count, future }. cats = spending by category in that range.
+ */
+export function comboSeries(txns, mode = 'month', today = todayISO()) {
+  const [y, m, d] = today.split('-').map(Number);
+  const pad = (n) => String(n).padStart(2, '0');
+  let points, keyOf;
+  if (mode === 'year') {
+    points = monthlySeries([], 12, today).map((p, i) => ({ key: p.key, label: p.label, showLabel: true, spent: 0, count: 0, future: false, i }));
+    keyOf = (t) => t.date.slice(0, 7);
+  } else {
+    const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    points = Array.from({ length: days }, (_, i) => ({
+      key: `${y}-${pad(m)}-${pad(i + 1)}`, label: String(i + 1),
+      showLabel: i === 0 || (i + 1) % 5 === 0, spent: 0, count: 0, future: i + 1 > d,
+    }));
+    keyOf = (t) => t.date;
+  }
+  const idx = new Map(points.map((p, i) => [p.key, i]));
+  const inside = [];
+  for (const t of txns) {
+    const i = idx.get(keyOf(t));
+    if (i === undefined) continue;
+    inside.push(t);
+    points[i].count += 1;
+    if (t.type === 'expense') points[i].spent += t.amount;
+  }
+  return { points, cats: byCategory(inside, 'expense') };
+}

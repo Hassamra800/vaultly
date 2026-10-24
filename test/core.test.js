@@ -291,3 +291,27 @@ test('loans: removing entries, and crafted backups', () => {
   assert.equal(s.loans.length, 1);
   assert.equal(s.loans[0].person, 'Ab', 'bidi override stripped');
 });
+
+test('comboSeries: daily for the month, monthly for the year', () => {
+  const tx = [
+    T({ id: 'c1aaaa', amount: 1000, category: 'food', date: '2026-10-03' }),
+    T({ id: 'c2aaaa', amount: 500, category: 'fun', date: '2026-10-03' }),
+    T({ id: 'c3aaaa', type: 'income', category: 'salary', amount: 9000, date: '2026-10-01' }),
+    T({ id: 'c4aaaa', amount: 700, category: 'food', date: '2026-09-15' }),
+    T({ id: 'c5aaaa', amount: 300, category: 'food', date: '2025-08-01' }), // outside 12 months
+  ];
+  const m = core.comboSeries(tx, 'month', '2026-10-24');
+  assert.equal(m.points.length, 31);
+  assert.deepEqual([m.points[2].count, m.points[2].spent], [2, 1500]);
+  assert.deepEqual([m.points[0].count, m.points[0].spent], [1, 0], 'income counts as a transaction, not spending');
+  assert.equal(m.points[23].future, false);
+  assert.equal(m.points[24].future, true);
+  assert.deepEqual(m.cats.map((c) => [c.id, c.amount]), [['food', 1000], ['fun', 500]]);
+  assert.equal(core.comboSeries([], 'month', '2026-02-10').points.length, 28);
+  assert.equal(core.comboSeries([], 'month', '2028-02-10').points.length, 29, 'leap year');
+  const y = core.comboSeries(tx, 'year', '2026-10-24');
+  assert.equal(y.points.length, 12);
+  assert.equal(y.points[0].key, '2025-11');
+  assert.deepEqual([y.points[10].spent, y.points[11].spent, y.points[11].count], [700, 1500, 3]);
+  assert.equal(y.cats.find((c) => c.id === 'food').amount, 1700);
+});

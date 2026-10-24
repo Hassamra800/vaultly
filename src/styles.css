@@ -38,6 +38,7 @@
   --blob-c: rgba(45, 224, 197, 0.35);
   --input-bg: rgba(255, 255, 255, 0.7);
   --track: rgba(1, 55, 101, 0.08);
+  --chart-line: #013765;
   color-scheme: light;
 }
 
@@ -56,6 +57,7 @@
   --blob-c: rgba(51, 120, 179, 0.3);
   --input-bg: rgba(255, 255, 255, 0.06);
   --track: rgba(255, 255, 255, 0.08);
+  --chart-line: #8fb8dc;
   color-scheme: dark;
 }
 
@@ -469,8 +471,6 @@ button.setting:active { background: var(--track); }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 
-:root[data-theme='dark'] .bar-out { fill: #6f9cc4; }
-:root[data-theme='dark'] .bar-out-key { background: #6f9cc4 !important; }
 
 /* ---------- Brand ---------- */
 .wordmark {
@@ -530,3 +530,19 @@ button.setting:active { background: var(--track); }
 .cat-ico .cat-img { width: 78%; height: 78%; vertical-align: 0; }
 .chip .e { height: 24px; display: grid; place-items: center; }
 .chip .e .cat-img { width: 30px; height: 30px; vertical-align: 0; }
+
+/* ---------- Combo chart ---------- */
+.combo-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; }
+.combo-key { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.combo-key i { display: inline-block; }
+.key-line { width: 16px; height: 3px; border-radius: 2px; background: var(--chart-line); }
+.key-bar { width: 8px; height: 14px; border-radius: 4px; background: var(--brand-grad); }
+.bars.combo text { font-size: 10px; }
+.cat-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.cat-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 999px; font-size: 12px;
+  background: var(--glass-strong); border: 1px solid var(--hairline); box-shadow: var(--shadow);
+}
+.cat-pill i { width: 7px; height: 7px; border-radius: 50%; }
+.cat-pill strong { margin-left: 2px; }

@@ -1,11 +1,11 @@
 import { useMemo, useState, useDeferredValue } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  CATEGORIES, totals, inRange, periodRange, byCategory, monthlySeries, dailySeries,
+  CATEGORIES, totals, inRange, periodRange, byCategory,
   budgetStatus, insights, money, parseAmount, loanTotals,
 } from './lib/core.js';
 import { Icon, Money, TxnRow, Tabs, Progress, CatIcon, CatGlyph, Sheet, fmtDate, stagger } from './ui.jsx';
-import { Donut, MonthBars, DailyTrend } from './charts.jsx';
+import { Donut, ComboChart } from './charts.jsx';
 
 const Item = ({ children, ...rest }) => <motion.div variants={stagger.item} {...rest}>{children}</motion.div>;
 const Screen = ({ children }) => (
@@ -193,8 +193,6 @@ export function Insights({ state }) {
   const info = useMemo(() => insights(txns, range), [txns, range]);
   const spend = useMemo(() => byCategory(scoped, 'expense'), [scoped]);
   const earn = useMemo(() => byCategory(scoped, 'income'), [scoped]);
-  const months = useMemo(() => monthlySeries(txns, 6), [txns]);
-  const days = useMemo(() => (period === 'week' || period === 'month' ? dailySeries(txns, range) : null), [txns, range, period]);
 
   const rate = info.savingsRate;
   return (
@@ -232,16 +230,9 @@ export function Insights({ state }) {
         {spend.length ? <Donut data={spend} currency={currency} total={info.expense} /> : <p className="muted" style={{ fontSize: 14 }}>No expenses in this period.</p>}
       </Item>
 
-      {days && days.some((d) => d.amount) && (
-        <Item className="glass card" style={{ display: 'grid', gap: 10 }}>
-          <h3>Daily spending</h3>
-          <DailyTrend key={period} days={days} currency={currency} />
-        </Item>
-      )}
 
       <Item className="glass card" style={{ display: 'grid', gap: 10 }}>
-        <h3>Last 6 months</h3>
-        <MonthBars series={months} currency={currency} />
+        <ComboChart txns={txns} currency={currency} />
       </Item>
 
       {spend.length > 0 && (

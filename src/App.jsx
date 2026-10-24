@@ -61,13 +61,16 @@ export default function App() {
 
   useTheme(state?.theme ?? 'system');
 
-  // Persist after every change. Writes are chained so an older encrypt can't land after a newer one.
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  // Persist after every change. Writes are chained so an older encrypt can't land after a newer one,
+  // and each write reads the session when it RUNS, so a write queued before a key rotation still
+  // uses the new key (never re-saves data under a retired key).
   useEffect(() => {
-    if (!state || !dirty.current) return;
-    const snapshot = state, s = session.current;
-    if (!s) return;
+    if (!state || !dirty.current || !session.current) return;
+    const snapshot = state;
     saving.current = saving.current
-      .then(() => vault.save(snapshot, s))
+      .then(() => session.current && vault.save(snapshot, session.current))
       .catch(() => toast.error('Could not save — storage may be full. Export a backup now.'));
   }, [state]);
 
@@ -183,9 +186,9 @@ export default function App() {
   };
   const changePassword = async (current, next) => {
     const sess = await vault.changePassword(session.current, current, next);
+    session.current = sess; // install first: any queued write from now on uses the new key
+    saving.current = saving.current.then(() => vault.save(stateRef.current, sess)); // re-encrypt under the new key
     await saving.current;
-    await vault.save(state, sess); // re-encrypts everything under the new key
-    session.current = sess;
     const hadBio = bio.on;
     await bioDisable().catch(() => {}); // its Keystore key sealed the old data key
     setBio((b) => ({ ...b, on: false }));

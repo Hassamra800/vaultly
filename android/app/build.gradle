@@ -7,8 +7,8 @@ android {
         applicationId "com.hassam.budget"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 5
-        versionName "1.4"
+        versionCode 6
+        versionName "1.5"
         // -Pe2e builds allow screenshots + WebView DevTools for automated testing; never ship those.
         buildConfigField "boolean", "E2E", project.hasProperty('e2e') ? 'true' : 'false'
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

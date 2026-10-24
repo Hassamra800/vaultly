@@ -382,3 +382,27 @@ export function comboSeries(txns, mode = 'month', today = todayISO()) {
   }
   return { points, cats: byCategory(inside, 'expense') };
 }
+
+/**
+ * Cash you actually hold: income − expenses, minus money lent out (until it comes back),
+ * plus money borrowed (until you pay it back). Debts themselves are shown separately ("You owe").
+ */
+export function cashBalance({ txns, loans = [] }) {
+  let b = totals(txns).net;
+  for (const l of loans) {
+    const { given, repaid } = loanSummary(l);
+    b += l.direction === 'lent' ? repaid - given : given - repaid;
+  }
+  return b;
+}
+
+/**
+ * The one rule every money change goes through: the balance may never go below zero.
+ * Returns an error message if `next` would push it negative (changes that raise or keep the
+ * balance are always allowed, so old data that is already negative can still be fixed).
+ */
+export function balanceProblem(prev, next, currency = 'PKR') {
+  const before = cashBalance(prev), after = cashBalance(next);
+  if (after >= 0 || after >= before) return '';
+  return `Not enough balance — you have ${money(Math.max(0, before), currency)}. Add the money you received first.`;
+}

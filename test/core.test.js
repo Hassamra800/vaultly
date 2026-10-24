@@ -315,3 +315,41 @@ test('comboSeries: daily for the month, monthly for the year', () => {
   assert.deepEqual([y.points[10].spent, y.points[11].spent, y.points[11].count], [700, 1500, 3]);
   assert.equal(y.cats.find((c) => c.id === 'food').amount, 1700);
 });
+
+test('balance: loans move cash; balance can never be pushed below zero', () => {
+  const { cashBalance, balanceProblem, addLoanEntry } = core;
+  const d = '2026-10-01';
+  const s0 = { txns: [T({ id: 'inc001', type: 'income', category: 'salary', amount: 10000, date: d })], loans: [] };
+  assert.equal(cashBalance(s0), 10000);
+
+  // lend 4000 -> 6000 left
+  const lent = { ...s0, loans: addLoanEntry([], { person: 'Ali', direction: 'lent', kind: 'add', amount: 4000, date: d }).loans };
+  assert.equal(cashBalance(lent), 6000);
+  assert.equal(balanceProblem(s0, lent), '');
+  // lending more than you have is refused
+  const tooMuch = { ...s0, loans: addLoanEntry([], { person: 'Ali', direction: 'lent', kind: 'add', amount: 10001, date: d }).loans };
+  assert.match(balanceProblem(s0, tooMuch), /Not enough balance/);
+  // Ali repays 1500 -> 7500
+  const repaid = { ...lent, loans: addLoanEntry(lent.loans, { loanId: lent.loans[0].id, kind: 'repay', amount: 1500, date: d }).loans };
+  assert.equal(cashBalance(repaid), 7500);
+
+  // borrow 5000 -> 12500, then pay 2000 back -> 10500
+  const borrowed = { ...repaid, loans: addLoanEntry(repaid.loans, { person: 'Sara', direction: 'borrowed', kind: 'add', amount: 5000, date: d }).loans };
+  assert.equal(cashBalance(borrowed), 12500);
+  const sara = borrowed.loans.find((l) => l.person === 'Sara');
+  const paidBack = { ...borrowed, loans: addLoanEntry(borrowed.loans, { loanId: sara.id, kind: 'repay', amount: 2000, date: d }).loans };
+  assert.equal(cashBalance(paidBack), 10500);
+
+  // expenses beyond the balance are refused; within it, fine
+  const bigExpense = { ...paidBack, txns: [...paidBack.txns, T({ id: 'exp999', amount: 10501, date: d })] };
+  assert.match(balanceProblem(paidBack, bigExpense), /you have/);
+  const okExpense = { ...paidBack, txns: [...paidBack.txns, T({ id: 'exp998', amount: 10500, date: d })] };
+  assert.equal(balanceProblem(paidBack, okExpense), '', 'spending exactly everything leaves 0, allowed');
+
+  // deleting income that was already spent is refused
+  const spent = { txns: [...s0.txns, T({ id: 'exp100', amount: 8000, date: d })], loans: [] };
+  assert.match(balanceProblem(spent, { ...spent, txns: spent.txns.filter((t) => t.id !== 'inc001') }), /Not enough/);
+  // already-negative legacy data can still be improved
+  const neg = { txns: [T({ id: 'exp200', amount: 500, date: d })], loans: [] };
+  assert.equal(balanceProblem(neg, { txns: [], loans: [] }), '');
+});

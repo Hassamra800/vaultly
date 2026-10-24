@@ -3,7 +3,7 @@ import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Toaster, toast } from 'sonner';
 import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
-import { emptyState, cleanTxn, totals } from './lib/core.js';
+import { emptyState, cleanTxn, cashBalance, balanceProblem } from './lib/core.js';
 import * as vault from './lib/vault.js';
 import { Icon } from './ui.jsx';
 import { Home, History, Insights, Budgets } from './screens.jsx';
@@ -130,23 +130,38 @@ export default function App() {
     return () => { sub.then((s) => s.remove()); };
   }, []);
 
-  const balance = useMemo(() => (state ? totals(state.txns).net : 0), [state]);
+  const balance = useMemo(() => (state ? cashBalance(state) : 0), [state]);
+
+  /** Every change that moves money goes through here: refused (with the reason) if it would push the balance below zero. */
+  const commit = (fn, okMsg) => {
+    const next = fn(state);
+    const problem = balanceProblem(state, next, state.currency);
+    if (problem) { toast.error(problem); return false; }
+    update(() => next);
+    if (okMsg) toast.success(okMsg);
+    return true;
+  };
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
 
   const saveTxn = (t) => {
     const clean = cleanTxn(t);
     if (!clean) return toast.error('Please check the details and try again.');
     const isEdit = state.txns.some((x) => x.id === clean.id);
-    update((s) => ({ ...s, txns: isEdit ? s.txns.map((x) => (x.id === clean.id ? clean : x)) : [...s.txns, clean] }));
+    const ok = commit(
+      (s) => ({ ...s, txns: isEdit ? s.txns.map((x) => (x.id === clean.id ? clean : x)) : [...s.txns, clean] }),
+      isEdit ? 'Changes saved' : clean.type === 'income' ? 'Income added' : 'Expense added'
+    );
+    if (!ok) return;
     setDraft(null);
     navigator.vibrate?.(10);
-    toast.success(isEdit ? 'Changes saved' : clean.type === 'income' ? 'Income added' : 'Expense added');
   };
 
   const deleteTxn = (t) => {
-    update((s) => ({ ...s, txns: s.txns.filter((x) => x.id !== t.id) }));
+    if (!commit((s) => ({ ...s, txns: s.txns.filter((x) => x.id !== t.id) }))) return;
     setDraft(null);
     toast('Transaction deleted', {
-      action: { label: 'Undo', onClick: () => update((s) => (s.txns.some((x) => x.id === t.id) ? s : { ...s, txns: [...s.txns, t] })) },
+      action: { label: 'Undo', onClick: () => commitRef.current((s) => (s.txns.some((x) => x.id === t.id) ? s : { ...s, txns: [...s.txns, t] })) },
     });
   };
 
@@ -236,8 +251,8 @@ export default function App() {
   }
 
   const screens = {
-    home: <Home state={state} user={session.current?.header.user} onAdd={(type) => setDraft({ type })} onEdit={setDraft} go={setTab} />,
-    loans: <Loans state={state} update={update} newOpen={loanNew} setNewOpen={setLoanNew} />,
+    home: <Home state={state} balance={balance} user={session.current?.header.user} onAdd={(type) => setDraft({ type })} onEdit={setDraft} go={setTab} />,
+    loans: <Loans state={state} commit={commit} balance={balance} newOpen={loanNew} setNewOpen={setLoanNew} />,
     history: <History state={state} onEdit={setDraft} />,
     insights: <Insights state={state} />,
     budgets: <Budgets state={state} setBudget={setBudget} />,
@@ -255,9 +270,7 @@ export default function App() {
       <Ambient />
       <main className="app">
         {/* No exit animation to wait for: the new tab appears on the same frame as the tap. */}
-        <motion.div key={tab} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.14, ease: 'easeOut' }}>
-          {screens[tab]}
-        </motion.div>
+        <div key={tab} className="tab-enter">{screens[tab]}</div>
       </main>
 
       <AnimatePresence>

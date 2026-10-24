@@ -1,15 +1,15 @@
 import { useMemo, useState, useDeferredValue } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
   CATEGORIES, totals, inRange, periodRange, byCategory,
   budgetStatus, insights, money, parseAmount, loanTotals,
 } from './lib/core.js';
-import { Icon, Money, TxnRow, Tabs, Progress, CatIcon, CatGlyph, Sheet, fmtDate, stagger } from './ui.jsx';
+import { Icon, Money, TxnRow, Tabs, Progress, CatIcon, CatGlyph, Sheet, fmtDate } from './ui.jsx';
 import { Donut, ComboChart } from './charts.jsx';
 
-const Item = ({ children, ...rest }) => <motion.div variants={stagger.item} {...rest}>{children}</motion.div>;
+// Entrance is a CSS animation (.screen > *), so no per-item JS animation work on each tab switch.
+const Item = ({ children, ...rest }) => <div {...rest}>{children}</div>;
 const Screen = ({ children }) => (
-  <motion.div className="screen" variants={stagger.container} initial="initial" animate="animate">{children}</motion.div>
+  <div className="screen">{children}</div>
 );
 
 function greeting() {
@@ -18,9 +18,8 @@ function greeting() {
 }
 
 // ================= HOME =================
-export function Home({ state, user, onAdd, onEdit, go }) {
+export function Home({ state, balance, user, onAdd, onEdit, go }) {
   const { currency, txns } = state;
-  const all = useMemo(() => totals(txns), [txns]);
   const month = useMemo(() => totals(inRange(txns, periodRange('month'))), [txns]);
   const alerts = useMemo(() => budgetStatus(state).filter((b) => b.ratio >= 0.8), [state]);
   const recent = useMemo(() => [...txns].sort(sortTxn).slice(0, 6), [txns]);
@@ -42,7 +41,7 @@ export function Home({ state, user, onAdd, onEdit, go }) {
 
       <Item className="hero">
         <div className="label">Total balance</div>
-        <div className="balance"><Money value={all.net} currency={currency} /></div>
+        <div className="balance"><Money value={balance} currency={currency} /></div>
         <div className="hero-split">
           <div className="hero-chip">
             <span className="ico" style={{ background: 'rgba(45,224,197,.25)', color: '#2de0c5' }}><Icon name="down" /></span>
@@ -100,13 +99,7 @@ export function Home({ state, user, onAdd, onEdit, go }) {
             <button className="btn btn-brand" style={{ marginTop: 8 }} onClick={() => onAdd('income')}>Add your first income</button>
           </div>
         ) : (
-          <AnimatePresence initial={false}>
-            {recent.map((t) => (
-              <motion.div key={t.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <TxnRow t={t} currency={currency} onClick={() => onEdit(t)} />
-              </motion.div>
-            ))}
-          </AnimatePresence>
+          recent.map((t) => <TxnRow key={t.id} t={t} currency={currency} onClick={() => onEdit(t)} />)
         )}
       </Item>
     </Screen>

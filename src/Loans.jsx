@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import { addLoanEntry, removeLoanEntry, loanSummary, loanTotals, parseAmount, todayISO, money, personKey, NAME_MAX, NOTE_MAX } from './lib/core.js';
-import { Icon, Money, Tabs, Progress, Sheet, fmtDate, stagger } from './ui.jsx';
+import { Icon, Money, Tabs, Progress, Sheet, fmtDate } from './ui.jsx';
 
 const WORDS = {
   lent: { add: 'Lent', repay: 'Got back', owes: 'owes you', more: 'Lend more', back: 'Got paid', settle: 'Mark as fully paid' },
@@ -20,9 +20,9 @@ function Avatar({ name, size = 42 }) {
   );
 }
 
-const Item = ({ children, ...rest }) => <motion.div variants={stagger.item} {...rest}>{children}</motion.div>;
+const Item = ({ children, ...rest }) => <div {...rest}>{children}</div>;
 
-export default function Loans({ state, update, newOpen, setNewOpen }) {
+export default function Loans({ state, commit, balance, newOpen, setNewOpen }) {
   const { currency, loans } = state;
   const [dir, setDir] = useState('lent');
   const [openId, setOpenId] = useState(null);
@@ -34,16 +34,17 @@ export default function Loans({ state, update, newOpen, setNewOpen }) {
   const count = (d) => loans.filter((l) => l.direction === d && !loanSummary(l).settled).length;
   const open = loans.find((l) => l.id === openId);
 
+  // Every loan change moves cash (lending takes it out, borrowing puts it in), so it goes through
+  // the app-wide commit(), which refuses anything that would push the balance below zero.
   const apply = (res, ok) => {
     if (res.error) { toast.error(res.error); return false; }
-    update((s) => ({ ...s, loans: res.loans }));
-    if (ok) toast.success(ok);
+    if (!commit((s) => ({ ...s, loans: res.loans }), ok)) return false;
     navigator.vibrate?.(10);
     return true;
   };
 
   return (
-    <motion.div className="screen" variants={stagger.container} initial="initial" animate="animate">
+    <div className="screen">
       <Item className="screen-head"><h1>Loans</h1></Item>
 
       <Item className="stat-grid">
@@ -72,9 +73,7 @@ export default function Loans({ state, update, newOpen, setNewOpen }) {
             <button className="btn btn-brand" style={{ marginTop: 8 }} onClick={() => setNewOpen(dir)}>{dir === 'lent' ? 'Add money I lent' : 'Add money I borrowed'}</button>
           </div>
         ) : (
-          <AnimatePresence initial={false}>
-            {active.map((l) => <LoanRow key={l.id} l={l} currency={currency} onClick={() => setOpenId(l.id)} />)}
-          </AnimatePresence>
+          active.map((l) => <LoanRow key={l.id} l={l} currency={currency} onClick={() => setOpenId(l.id)} />)
         )}
       </Item>
 
@@ -98,6 +97,7 @@ export default function Loans({ state, update, newOpen, setNewOpen }) {
             initialDir={newOpen === 'borrowed' ? 'borrowed' : newOpen === 'lent' ? 'lent' : dir}
             loans={loans}
             currency={currency}
+            balance={balance}
             onSubmit={(data) => {
               const name = loans.find((l) => l.direction === data.direction && personKey(l.person) === personKey(data.person))?.person ?? data.person.trim();
               if (apply(addLoanEntry(loans, { ...data, kind: 'add' }), data.direction === 'lent' ? `Lent to ${name}` : `Borrowed from ${name}`)) {
@@ -115,25 +115,26 @@ export default function Loans({ state, update, newOpen, setNewOpen }) {
             key={open.id}
             loan={open}
             currency={currency}
+            balance={balance}
             onEntry={(e, msg) => apply(addLoanEntry(loans, { loanId: open.id, ...e }), msg)}
             onRemoveEntry={(entryId) => apply(removeLoanEntry(loans, open.id, entryId), 'Entry removed')}
             onDelete={() => {
-              update((s) => ({ ...s, loans: s.loans.filter((x) => x.id !== open.id) }));
+              if (!commit((s) => ({ ...s, loans: s.loans.filter((x) => x.id !== open.id) }))) return;
               setOpenId(null);
               const removed = open;
-              toast('Loan deleted', { action: { label: 'Undo', onClick: () => update((s) => (s.loans.some((x) => x.id === removed.id) ? s : { ...s, loans: [...s.loans, removed] })) } });
+              toast('Loan deleted', { action: { label: 'Undo', onClick: () => commit((s) => (s.loans.some((x) => x.id === removed.id) ? s : { ...s, loans: [...s.loans, removed] })) } });
             }}
           />
         )}
       </Sheet>
-    </motion.div>
+    </div>
   );
 }
 
 function LoanRow({ l, currency, onClick }) {
   const { s } = l;
   return (
-    <motion.div layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+    <div>
       <button className="txn loan-row" onClick={onClick}>
         <Avatar name={l.person} />
         <span className="meta">
@@ -143,7 +144,7 @@ function LoanRow({ l, currency, onClick }) {
         </span>
         <span className={'amt ' + (l.direction === 'lent' ? 'in' : 'out')}>{s.settled ? '✓' : money(s.outstanding, currency)}</span>
       </button>
-    </motion.div>
+    </div>
   );
 }
 
@@ -157,7 +158,7 @@ function AmountInput({ value, onChange, currency, invalid, autoFocus = true }) {
   );
 }
 
-function NewLoanForm({ initialDir, loans, currency, onSubmit }) {
+function NewLoanForm({ initialDir, loans, currency, balance, onSubmit }) {
   const [direction, setDirection] = useState(initialDir);
   const [person, setPerson] = useState('');
   const [amount, setAmount] = useState('');
@@ -167,7 +168,11 @@ function NewLoanForm({ initialDir, loans, currency, onSubmit }) {
   const minor = parseAmount(amount);
   const names = [...new Set(loans.map((l) => l.person))];
   const existing = loans.find((l) => l.direction === direction && l.person.toLowerCase() === person.trim().toLowerCase());
-  const err = { person: !person.trim() ? 'Enter a name' : '', amount: minor == null ? 'Enter an amount greater than 0' : '' };
+  const err = {
+    person: !person.trim() ? 'Enter a name' : '',
+    amount: minor == null ? 'Enter an amount greater than 0'
+      : direction === 'lent' && minor > balance ? `You only have ${money(Math.max(0, balance), currency)} to lend` : '',
+  };
 
   return (
     <form noValidate style={{ display: 'grid', gap: 14 }} onSubmit={(e) => {
@@ -192,6 +197,9 @@ function NewLoanForm({ initialDir, loans, currency, onSubmit }) {
       <div className="field">
         <AmountInput value={amount} onChange={setAmount} currency={currency} invalid={tried && !!err.amount} autoFocus={false} />
         <div className="err" style={{ textAlign: 'center' }}>{tried && err.amount}</div>
+        <p className="muted" style={{ fontSize: 12, textAlign: 'center' }}>
+          {direction === 'lent' ? `Comes out of your balance (${money(Math.max(0, balance), currency)} available)` : 'Gets added to your balance — and shows under “You owe”'}
+        </p>
       </div>
       <div className="field">
         <label htmlFor="ln-note">Note (optional)</label>
@@ -206,7 +214,7 @@ function NewLoanForm({ initialDir, loans, currency, onSubmit }) {
   );
 }
 
-function LoanDetail({ loan, currency, onEntry, onRemoveEntry, onDelete }) {
+function LoanDetail({ loan, currency, balance, onEntry, onRemoveEntry, onDelete }) {
   const [mode, setMode] = useState(null); // null | 'add' | 'repay'
   const s = loanSummary(loan);
   const w = WORDS[loan.direction];
@@ -240,7 +248,10 @@ function LoanDetail({ loan, currency, onEntry, onRemoveEntry, onDelete }) {
           <motion.div key="form" initial={{ opacity: 0, transform: 'translateY(6px)' }} animate={{ opacity: 1, transform: 'translateY(0px)' }} exit={{ opacity: 0 }} transition={{ duration: 0.18 }}>
             <EntryForm
               mode={mode}
-              max={mode === 'repay' ? s.outstanding : null}
+              // money leaving your balance (lending more, paying back a debt) is capped by what you have
+              max={mode === 'repay' ? (loan.direction === 'borrowed' ? Math.min(s.outstanding, Math.max(0, balance)) : s.outstanding)
+                : loan.direction === 'lent' ? Math.max(0, balance) : null}
+              owed={mode === 'repay' ? s.outstanding : null}
               currency={currency}
               title={mode === 'add' ? w.more : w.back}
               onCancel={() => setMode(null)}
@@ -284,13 +295,14 @@ function LoanDetail({ loan, currency, onEntry, onRemoveEntry, onDelete }) {
   );
 }
 
-function EntryForm({ mode, max, currency, title, onSubmit, onCancel }) {
+function EntryForm({ mode, max, owed, currency, title, onSubmit, onCancel }) {
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [date, setDate] = useState(todayISO());
   const [tried, setTried] = useState(false);
   const minor = parseAmount(amount);
-  const err = minor == null ? 'Enter an amount greater than 0' : max != null && minor > max ? `Only ${money(max, currency)} is still owed` : '';
+  const err = minor == null ? 'Enter an amount greater than 0'
+    : max != null && minor > max ? (owed != null && max >= owed ? `Only ${money(max, currency)} is still owed` : `Not enough balance — you have ${money(max, currency)}`) : '';
   return (
     <form noValidate className="glass card" style={{ display: 'grid', gap: 12 }} onSubmit={(e) => {
       e.preventDefault(); setTried(true);
@@ -298,9 +310,9 @@ function EntryForm({ mode, max, currency, title, onSubmit, onCancel }) {
     }}>
       <h3>{title}</h3>
       <AmountInput value={amount} onChange={setAmount} currency={currency} invalid={tried && !!err} />
-      {max != null && (
-        <button type="button" className="link" style={{ justifySelf: 'center', fontSize: 13 }} onClick={() => setAmount(String(max / 100))}>
-          Full amount: {money(max, currency)}
+      {owed != null && owed > 0 && (
+        <button type="button" className="link" style={{ justifySelf: 'center', fontSize: 13 }} onClick={() => setAmount(String(Math.min(owed, max ?? owed) / 100))}>
+          {max != null && max < owed ? `Pay what you can: ${money(max, currency)}` : `Full amount: ${money(owed, currency)}`}
         </button>
       )}
       <div className="err" style={{ textAlign: 'center' }}>{tried && err}</div>

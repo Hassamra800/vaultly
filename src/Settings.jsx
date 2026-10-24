@@ -3,9 +3,8 @@ import { toast } from 'sonner';
 import { CURRENCIES, toCSV, cleanState, todayISO } from './lib/core.js';
 import { passwordProblem } from './lib/vault.js';
 import { BIO_REASON } from './lib/biometric.js';
-import { Icon, Sheet, stagger } from './ui.jsx';
+import { Icon, Sheet } from './ui.jsx';
 import { PasswordField } from './Auth.jsx';
-import { motion } from 'motion/react';
 
 const MAX_IMPORT = 5 * 1024 * 1024;
 
@@ -64,11 +63,11 @@ export default function Settings({ state, update, user, bio, onEnableBio, onDisa
   };
 
   return (
-    <motion.div className="screen" variants={stagger.container} initial="initial" animate="animate">
-      <motion.div variants={stagger.item} className="screen-head"><h1>Settings</h1></motion.div>
+    <div className="screen">
+      <div className="screen-head"><h1>Settings</h1></div>
 
-      <motion.div variants={stagger.item} className="section-title"><h2>Preferences</h2></motion.div>
-      <motion.div variants={stagger.item} className="glass settings-group">
+      <div className="section-title"><h2>Preferences</h2></div>
+      <div className="glass settings-group">
         <div className="setting">
           <span className="s-ico"><Icon name="coin" /></span>
           <span className="meta"><strong>Currency</strong><small>Used for display only</small></span>
@@ -85,10 +84,10 @@ export default function Settings({ state, update, user, bio, onEnableBio, onDisa
             <option value="dark">Dark</option>
           </select>
         </div>
-      </motion.div>
+      </div>
 
-      <motion.div variants={stagger.item} className="section-title"><h2>Security</h2></motion.div>
-      <motion.div variants={stagger.item} className="glass settings-group">
+      <div className="section-title"><h2>Security</h2></div>
+      <div className="glass settings-group">
         <div className="setting">
           <span className="s-ico"><Icon name="user" /></span>
           <span className="meta"><strong>{user}</strong><small>Data encrypted on this phone (AES-256)</small></span>
@@ -112,10 +111,10 @@ export default function Settings({ state, update, user, bio, onEnableBio, onDisa
           <span className="s-ico"><Icon name="lock" /></span>
           <span className="meta"><strong>Lock now</strong><small>Also locks after 1 minute in the background</small></span>
         </button>
-      </motion.div>
+      </div>
 
-      <motion.div variants={stagger.item} className="section-title"><h2>Your data</h2></motion.div>
-      <motion.div variants={stagger.item} className="glass settings-group">
+      <div className="section-title"><h2>Your data</h2></div>
+      <div className="glass settings-group">
         <button className="setting" onClick={exportJSON}>
           <span className="s-ico"><Icon name="download" /></span>
           <span className="meta"><strong>Back up</strong><small>Save a .json file you can restore later</small></span>
@@ -129,19 +128,19 @@ export default function Settings({ state, update, user, bio, onEnableBio, onDisa
           <span className="meta"><strong>Export to spreadsheet</strong><small>CSV for Excel / Google Sheets</small></span>
         </button>
         <input ref={fileRef} type="file" accept="application/json,.json" hidden onChange={importFile} />
-      </motion.div>
+      </div>
 
-      <motion.div variants={stagger.item} className="glass settings-group">
+      <div className="glass settings-group">
         <button className="setting danger" onClick={erase}>
           <span className="s-ico"><Icon name="trash" /></span>
           <span className="meta"><strong>Erase all data</strong><small>Delete your account and everything on this phone</small></span>
         </button>
-      </motion.div>
+      </div>
 
-      <motion.p variants={stagger.item} className="muted" style={{ fontSize: 12, textAlign: 'center', padding: '4px 20px' }}>
+      <p className="muted" style={{ fontSize: 12, textAlign: 'center', padding: '4px 20px' }}>
         Your data never leaves this device. No servers, no tracking.<br />
         Back up regularly — uninstalling the app deletes it.
-      </motion.p>
+      </p>
 
       <Sheet open={sheet === 'bio'} onClose={() => setSheet(null)} label="Fingerprint unlock">
         {sheet === 'bio' && <BioForm onEnable={onEnableBio} onDone={() => setSheet(null)} />}
@@ -149,7 +148,7 @@ export default function Settings({ state, update, user, bio, onEnableBio, onDisa
       <Sheet open={sheet === 'password'} onClose={() => setSheet(null)} label="Change password">
         {sheet === 'password' && <PasswordForm user={user} onChange={onChangePassword} onDone={() => setSheet(null)} />}
       </Sheet>
-    </motion.div>
+    </div>
   );
 }
 

@@ -47,7 +47,7 @@ function Form({ draft, currency, balance, onSave, onDelete }) {
   const submit = (e) => {
     e.preventDefault();
     setTried(true);
-    if (!valid) return;
+    if (!valid || overspend) return;
     onSave({
       id: draft.id ?? newId(),
       createdAt: draft.createdAt ?? Date.now(),
@@ -90,9 +90,9 @@ function Form({ draft, currency, balance, onSave, onDelete }) {
         <div className="err" style={{ textAlign: 'center' }}>{tried && errors.amount}</div>
         <AnimatePresence>
           {overspend && (
-            <motion.div className="alert alert-warning" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
+            <motion.div className="alert alert-critical" role="alert" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
               <Icon name="alert" width="18" height="18" />
-              <span>This is more than your balance ({money(balance + prevAmount, currency)}).</span>
+              <span>Not enough balance — you have {money(Math.max(0, balance + prevAmount), currency)}. Add the money you received first.</span>
             </motion.div>
           )}
         </AnimatePresence>

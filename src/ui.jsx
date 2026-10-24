@@ -181,11 +181,3 @@ export function Sheet({ open, onClose, children, label }) {
     </AnimatePresence>
   );
 }
-
-export const stagger = {
-  container: { animate: { transition: { staggerChildren: 0.02 } } },
-  item: {
-    initial: { opacity: 0, transform: 'translateY(6px)' },
-    animate: { opacity: 1, transform: 'translateY(0px)', transition: { duration: 0.22, ease: [0.23, 1, 0.32, 1] } },
-  },
-};

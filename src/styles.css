@@ -28,7 +28,7 @@
   --text: var(--deep);
   --muted: var(--slate);
   --glass: rgba(255, 255, 255, 0.66);
-  --glass-strong: rgba(255, 255, 255, 0.82);
+  --glass-strong: rgba(250, 253, 253, 0.94);
   --glass-border: rgba(255, 255, 255, 0.75);
   --hairline: rgba(1, 55, 101, 0.08);
   --shadow: 0 1px 2px rgba(1, 55, 101, 0.04), 0 8px 24px -8px rgba(1, 55, 101, 0.14);
@@ -47,7 +47,7 @@
   --text: #e8f1f4;
   --muted: #8fa6b8;
   --glass: rgba(255, 255, 255, 0.075);
-  --glass-strong: rgba(9, 32, 52, 0.86);
+  --glass-strong: rgba(9, 32, 52, 0.96);
   --glass-border: rgba(255, 255, 255, 0.1);
   --hairline: rgba(255, 255, 255, 0.07);
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -8px rgba(0, 0, 0, 0.5);
@@ -114,15 +114,8 @@ input, textarea, select { font: inherit; font-size: 16px; color: inherit; }
   border-radius: var(--radius-card);
   box-shadow: var(--shadow);
 }
-/* Real backdrop blur only on layers that float over moving content. Cards sit on the soft static
-   gradient, where a blur is invisible but costs a GPU pass per card on every scroll frame. */
-.nav.glass {
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  backdrop-filter: blur(18px) saturate(160%);
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass { background: var(--glass-strong); }
-}
+/* Glass = translucent fill over the soft static gradient (no backdrop-filter; see Entrances below). */
+
 
 /* ---------- Shell ---------- */
 .app {
@@ -378,8 +371,6 @@ input, textarea, select { font: inherit; font-size: 16px; color: inherit; }
   background: var(--glass-strong);
   border: 1px solid var(--glass-border);
   border-bottom: 0;
-  -webkit-backdrop-filter: blur(28px) saturate(170%);
-  backdrop-filter: blur(28px) saturate(170%);
   box-shadow: var(--shadow-lg);
 }
 .sheet-handle { padding: 10px 0 4px; display: grid; place-items: center; touch-action: none; cursor: grab; }
@@ -546,3 +537,17 @@ button.setting:active { background: var(--track); }
 }
 .cat-pill i { width: 7px; height: 7px; border-radius: 50%; }
 .cat-pill strong { margin-left: 2px; }
+
+/* ---------- Entrances (CSS, compositor thread) ----------
+   No backdrop-filter anywhere: Android WebViews often render it in software and re-run it on
+   every keystroke/caret blink inside sheets, which made typing feel laggy. */
+.tab-enter { animation: fade-in 140ms ease-out both; }
+.screen > * { animation: rise 220ms var(--ease-out) both; }
+.screen > *:nth-child(2) { animation-delay: 20ms; }
+.screen > *:nth-child(3) { animation-delay: 40ms; }
+.screen > *:nth-child(4) { animation-delay: 60ms; }
+.screen > *:nth-child(n + 5) { animation-delay: 80ms; }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+.bar-grow { transform-box: fill-box; transform-origin: 50% 100%; animation: bar-grow 500ms var(--ease-out) both; }
+@keyframes bar-grow { from { transform: scaleY(0); } }

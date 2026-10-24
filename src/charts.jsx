@@ -142,11 +142,10 @@ export function ComboChart({ txns, currency }) {
             <rect x={L + slot * i} y={T} width={slot} height={H - T} fill="transparent" />
             {i === active && <rect x={cx(i) - slot / 2 + 0.5} y={T} width={slot - 1} height={base - T} rx="4" fill="var(--track)" />}
             {p.spent > 0 && (
-              <motion.rect
-                x={cx(i) - bw / 2} width={bw} rx={bw / 2} fill="url(#comboBar)" opacity={i === active ? 1 : 0.82}
-                initial={{ height: 0, y: base }}
-                animate={{ height: base - ySpent(p.spent), y: ySpent(p.spent) }}
-                transition={{ duration: 0.55, delay: Math.min(i * 0.015, 0.35), ease: EASE }}
+              <rect
+                className="bar-grow" style={{ animationDelay: `${Math.min(i * 12, 300)}ms` }}
+                x={cx(i) - bw / 2} y={ySpent(p.spent)} width={bw} height={base - ySpent(p.spent)} rx={bw / 2}
+                fill="url(#comboBar)" opacity={i === active ? 1 : 0.82}
               />
             )}
             {p.showLabel && <text x={cx(i)} y={H - 6} textAnchor="middle" fontWeight={i === active ? 700 : 400}>{p.label}</text>}

@@ -62,7 +62,17 @@ export async function makeKey(pin) {
 function lockInfo() {
   try { return JSON.parse(store.get(LOCK)) ?? { fails: 0, until: 0 }; } catch { return { fails: 0, until: 0 }; }
 }
-export const lockedForMs = () => Math.max(0, lockInfo().until - Date.now());
+export function lockedForMs() {
+  const info = lockInfo();
+  const now = Date.now();
+  // Clock moved backwards since the failure (e.g. device time changed): re-anchor so the full wait restarts now.
+  if (now < (info.at ?? 0)) {
+    info.until = now + Math.max(0, info.until - info.at);
+    info.at = now;
+    store.set(LOCK, JSON.stringify(info));
+  }
+  return Math.max(0, (info.until ?? 0) - now);
+}
 
 /** Returns { state, vaultKey } or throws Error('wrong' | 'wait'). */
 export async function unlock(pin, blob) {
@@ -77,6 +87,7 @@ export async function unlock(pin, blob) {
   } catch {
     const info = lockInfo();
     info.fails += 1;
+    info.at = Date.now();
     // 3 free tries, then 30s, 60s, 120s ... capped at 1h
     if (info.fails >= 3) info.until = Date.now() + Math.min(3600e3, 30e3 * 2 ** (info.fails - 3));
     store.set(LOCK, JSON.stringify(info));

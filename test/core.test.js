@@ -118,6 +118,11 @@ test('vault: wrong pin, tampering, and throttling', async () => {
   await assert.rejects(vault.unlock('333333', blob), /wrong/); // 3rd failure -> lockout starts
   assert.ok(vault.lockedForMs() > 25_000);
   await assert.rejects(vault.unlock('111111', blob), /wait/, 'even the right pin is refused during lockout');
+  // winding the clock back must not skip the lockout
+  const realNow = Date.now;
+  Date.now = () => realNow() - 86400e3;
+  assert.ok(vault.lockedForMs() >= 30_000, 'clock rollback restarts the full wait');
+  Date.now = realNow;
 
   // weak iteration count in a crafted blob is ignored (falls back to default, so decrypt still works)
   mem.delete('budget.lock');

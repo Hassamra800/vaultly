@@ -1,6 +1,6 @@
 {
-  "name": "Budget — Personal Finance",
-  "short_name": "Budget",
+  "name": "Vaultly — Your money, locked in",
+  "short_name": "Vaultly",
   "description": "Private, offline budget tracker.",
   "start_url": "./",
   "scope": "./",

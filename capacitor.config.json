@@ -1,6 +1,6 @@
 {
   "appId": "com.hassam.budget",
-  "appName": "Budget",
+  "appName": "Vaultly",
   "webDir": "dist",
   "android": {
     "allowMixedContent": false,

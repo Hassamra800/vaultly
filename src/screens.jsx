@@ -32,6 +32,10 @@ export function Home({ state, onAdd, onEdit, go }) {
           <p className="muted" style={{ fontSize: 14 }}>{greeting()} 👋</p>
           <h1>Your money</h1>
         </div>
+        <span className="brand glass" aria-label="Vaultly">
+          <img src="./icon.svg" alt="" width="22" height="22" />
+          <span className="wordmark">Vaultly</span>
+        </span>
       </Item>
 
       <Item className="hero">

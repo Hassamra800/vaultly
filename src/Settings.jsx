@@ -27,9 +27,9 @@ export default function Settings({ state, update, hasPin, setPin, removePin, loc
 
   const exportJSON = () => {
     const { txns, budgets, currency } = state;
-    shareOrDownload(`budget-backup-${todayISO()}.json`, JSON.stringify({ v: 1, currency, txns, budgets }, null, 2), 'application/json');
+    shareOrDownload(`vaultly-backup-${todayISO()}.json`, JSON.stringify({ v: 1, currency, txns, budgets }, null, 2), 'application/json');
   };
-  const exportCSV = () => shareOrDownload(`budget-${todayISO()}.csv`, '﻿' + toCSV(state.txns), 'text/csv');
+  const exportCSV = () => shareOrDownload(`vaultly-${todayISO()}.csv`, '﻿' + toCSV(state.txns), 'text/csv');
 
   const importFile = async (e) => {
     const f = e.target.files?.[0];

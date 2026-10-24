@@ -47,8 +47,8 @@ export default function Lock({ blob, onUnlock, onErase }) {
       >
         <div className="lock-logo"><Icon name="lock" /></div>
         <div>
-          <h1 style={{ fontSize: 22 }}>Welcome back</h1>
-          <p className="muted" style={{ fontSize: 14, marginTop: 4 }}>Enter your passcode to unlock</p>
+          <h1 className="wordmark" style={{ fontSize: 28 }}>Vaultly</h1>
+          <p className="muted" style={{ fontSize: 14, marginTop: 4 }}>Welcome back — enter your passcode</p>
         </div>
         <div key={shake} className={shake ? 'shake' : ''}>
           <input

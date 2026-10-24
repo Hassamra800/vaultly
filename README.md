@@ -1,6 +1,6 @@
-# Budget
+# Vaultly
 
-A private, offline personal budget tracker — Android app (Capacitor) and installable PWA.
+**Your money, locked in.** A private, offline personal budget tracker — Android app (Capacitor) and installable PWA.
 
 - Track money received and spent, each with a category and a purpose
 - Insights: spending by category, daily trend, 6-month income vs expenses, savings rate

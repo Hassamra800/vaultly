@@ -1,11 +1,13 @@
 import { useState, useRef } from 'react';
 import { toast } from 'sonner';
 import { CURRENCIES, toCSV, cleanState, todayISO } from './lib/core.js';
+import { passwordProblem } from './lib/vault.js';
+import { BIO_REASON } from './lib/biometric.js';
 import { Icon, Sheet, stagger } from './ui.jsx';
+import { PasswordField } from './Auth.jsx';
 import { motion } from 'motion/react';
 
 const MAX_IMPORT = 5 * 1024 * 1024;
-export const PIN_MIN = 6;
 
 async function shareOrDownload(name, text, type) {
   const file = new File([text], name, { type });
@@ -21,9 +23,12 @@ async function shareOrDownload(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function Settings({ state, update, hasPin, setPin, removePin, lockNow, eraseAll }) {
+const authError = (err) =>
+  err?.message === 'wait' ? 'Too many attempts. Wait a moment and try again.' : err?.message === 'wrong' ? 'Incorrect password.' : err?.message || 'Something went wrong.';
+
+export default function Settings({ state, update, user, bio, onEnableBio, onDisableBio, onChangePassword, lockNow, eraseAll }) {
   const fileRef = useRef(null);
-  const [pinSheet, setPinSheet] = useState(false);
+  const [sheet, setSheet] = useState(null); // 'bio' | 'password' | null
 
   const exportJSON = () => {
     const { txns, budgets, currency } = state;
@@ -47,9 +52,15 @@ export default function Settings({ state, update, hasPin, setPin, removePin, loc
   };
 
   const erase = () => {
-    if (!window.confirm('Erase ALL transactions, budgets and your passcode? This cannot be undone.')) return;
+    if (!window.confirm('Erase ALL transactions, budgets and your account? This cannot be undone.')) return;
     if (!window.confirm('Are you absolutely sure? Consider exporting a backup first.')) return;
     eraseAll();
+  };
+
+  const toggleBio = () => {
+    if (bio.on) return window.confirm('Turn off fingerprint unlock?') && onDisableBio();
+    if (!bio.available) return toast(BIO_REASON[bio.reason] ?? BIO_REASON.unavailable);
+    setSheet('bio');
   };
 
   return (
@@ -78,26 +89,29 @@ export default function Settings({ state, update, hasPin, setPin, removePin, loc
 
       <motion.div variants={stagger.item} className="section-title"><h2>Security</h2></motion.div>
       <motion.div variants={stagger.item} className="glass settings-group">
-        <button className="setting" onClick={() => setPinSheet(true)}>
-          <span className="s-ico"><Icon name={hasPin ? 'lock' : 'unlock'} /></span>
-          <span className="meta">
-            <strong>{hasPin ? 'Change passcode' : 'Set a passcode'}</strong>
-            <small>{hasPin ? 'Data is encrypted on this device (AES-256)' : 'Encrypt your data and lock the app'}</small>
-          </span>
-          <span className={'badge ' + (hasPin ? 'badge-success' : 'badge-warning')}>{hasPin ? 'On' : 'Off'}</span>
-        </button>
-        {hasPin && (
-          <>
-            <button className="setting" onClick={lockNow}>
-              <span className="s-ico"><Icon name="shield" /></span>
-              <span className="meta"><strong>Lock now</strong><small>Also locks after 1 minute in the background</small></span>
-            </button>
-            <button className="setting danger" onClick={() => window.confirm('Turn off the passcode? Your data will be stored unencrypted.') && removePin()}>
-              <span className="s-ico"><Icon name="unlock" /></span>
-              <span className="meta"><strong>Remove passcode</strong><small>Stores data without encryption</small></span>
-            </button>
-          </>
+        <div className="setting">
+          <span className="s-ico"><Icon name="user" /></span>
+          <span className="meta"><strong>{user}</strong><small>Data encrypted on this phone (AES-256)</small></span>
+          <span className="badge badge-success">Secured</span>
+        </div>
+        {bio.supported && (
+          <button className="setting" role="switch" aria-checked={bio.on} onClick={toggleBio}>
+            <span className="s-ico"><Icon name="finger" /></span>
+            <span className="meta">
+              <strong>Fingerprint unlock</strong>
+              <small>{bio.on ? 'Unlock Vaultly with your fingerprint' : bio.available ? 'Skip typing your password' : BIO_REASON[bio.reason] ?? BIO_REASON.unavailable}</small>
+            </span>
+            <span className="switch" aria-checked={bio.on} aria-hidden="true" />
+          </button>
         )}
+        <button className="setting" onClick={() => setSheet('password')}>
+          <span className="s-ico"><Icon name="key" /></span>
+          <span className="meta"><strong>Change password</strong><small>Your fingerprint unlock keeps working</small></span>
+        </button>
+        <button className="setting" onClick={lockNow}>
+          <span className="s-ico"><Icon name="lock" /></span>
+          <span className="meta"><strong>Lock now</strong><small>Also locks after 1 minute in the background</small></span>
+        </button>
       </motion.div>
 
       <motion.div variants={stagger.item} className="section-title"><h2>Your data</h2></motion.div>
@@ -120,56 +134,102 @@ export default function Settings({ state, update, hasPin, setPin, removePin, loc
       <motion.div variants={stagger.item} className="glass settings-group">
         <button className="setting danger" onClick={erase}>
           <span className="s-ico"><Icon name="trash" /></span>
-          <span className="meta"><strong>Erase all data</strong><small>Permanently delete everything on this device</small></span>
+          <span className="meta"><strong>Erase all data</strong><small>Delete your account and everything on this phone</small></span>
         </button>
       </motion.div>
 
       <motion.p variants={stagger.item} className="muted" style={{ fontSize: 12, textAlign: 'center', padding: '4px 20px' }}>
-        Your data never leaves this device. No accounts, no servers, no tracking.<br />
-        Back up regularly — clearing browser data deletes it.
+        Your data never leaves this device. No servers, no tracking.<br />
+        Back up regularly — uninstalling the app deletes it.
       </motion.p>
 
-      <Sheet open={pinSheet} onClose={() => setPinSheet(false)} label="Passcode">
-        {pinSheet && <PinForm onDone={async (pin) => { await setPin(pin); setPinSheet(false); }} />}
+      <Sheet open={sheet === 'bio'} onClose={() => setSheet(null)} label="Fingerprint unlock">
+        {sheet === 'bio' && <BioForm onEnable={onEnableBio} onDone={() => setSheet(null)} />}
+      </Sheet>
+      <Sheet open={sheet === 'password'} onClose={() => setSheet(null)} label="Change password">
+        {sheet === 'password' && <PasswordForm user={user} onChange={onChangePassword} onDone={() => setSheet(null)} />}
       </Sheet>
     </motion.div>
   );
 }
 
-function PinForm({ onDone }) {
-  const [a, setA] = useState('');
-  const [b, setB] = useState('');
-  const [tried, setTried] = useState(false);
+/** Confirms the password before the data key is handed to the fingerprint Keystore. */
+function BioForm({ onEnable, onDone, intro }) {
+  const [pw, setPw] = useState('');
+  const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const err = a.length < PIN_MIN ? `Use at least ${PIN_MIN} characters` : a !== b ? 'Passcodes do not match' : '';
   return (
     <form
       noValidate
       style={{ display: 'grid', gap: 14 }}
       onSubmit={async (e) => {
         e.preventDefault();
-        setTried(true);
-        if (err || busy) return;
+        if (busy || !pw) return;
         setBusy(true);
-        try { await onDone(a); } finally { setBusy(false); }
+        setErr('');
+        try { if (await onEnable(pw)) onDone(); }
+        catch (error) { setPw(''); setErr(authError(error)); }
+        finally { setBusy(false); }
       }}
     >
-      <h2>Passcode</h2>
-      <p className="muted" style={{ fontSize: 14 }}>
-        Your data will be encrypted with this passcode. <strong style={{ color: 'var(--text)' }}>If you forget it, your data cannot be recovered</strong> — keep a backup.
-      </p>
-      <div className="field">
-        <label htmlFor="p1">New passcode</label>
-        <input id="p1" className="input pin-input" type="password" autoComplete="new-password" inputMode="numeric" maxLength={64} value={a} onChange={(e) => setA(e.target.value)} autoFocus />
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+        <span className="lock-logo" style={{ width: 48, height: 48, margin: 0, borderRadius: 15 }}><Icon name="finger" /></span>
+        <div><h2>Fingerprint unlock</h2><p className="muted" style={{ fontSize: 13 }}>{intro ?? 'Confirm your password to turn it on'}</p></div>
       </div>
-      <div className="field">
-        <label htmlFor="p2">Confirm passcode</label>
-        <input id="p2" className="input pin-input" type="password" autoComplete="new-password" inputMode="numeric" maxLength={64} value={b} onChange={(e) => setB(e.target.value)} aria-invalid={tried && !!err} />
-        <div className="err">{tried && err}</div>
-      </div>
-      <button className="btn btn-brand btn-block" type="submit" disabled={busy} style={{ minHeight: 52 }}>
-        {busy ? 'Encrypting…' : 'Save passcode'}
+      <PasswordField id="bio-pw" label="Password" value={pw} onChange={setPw} autoComplete="current-password" invalid={!!err} autoFocus />
+      <div className="err" role="alert">{err}</div>
+      <button className="btn btn-brand btn-block" disabled={busy || !pw} style={{ minHeight: 52 }}>
+        {busy ? 'Waiting for fingerprint…' : 'Continue'}
       </button>
+      <p className="muted" style={{ fontSize: 12, textAlign: 'center' }}>
+        Only fingerprints enrolled right now can unlock Vaultly. If anyone adds a new fingerprint to this phone, fingerprint unlock turns itself off.
+      </p>
+    </form>
+  );
+}
+
+export function BioOffer({ open, onClose, onEnable }) {
+  return (
+    <Sheet open={open} onClose={onClose} label="Fingerprint unlock">
+      {open && (
+        <>
+          <BioForm onEnable={onEnable} onDone={onClose} intro="Unlock Vaultly in a tap next time. Confirm your password to set it up." />
+          <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>Not now</button>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+function PasswordForm({ user, onChange, onDone }) {
+  const [cur, setCur] = useState('');
+  const [a, setA] = useState('');
+  const [b, setB] = useState('');
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const problem = passwordProblem(a, user) || (a !== b ? 'Passwords do not match' : '') || (a === cur ? 'Choose a different password' : '');
+  return (
+    <form
+      noValidate
+      style={{ display: 'grid', gap: 12 }}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setTried(true);
+        if (problem || busy || !cur) return;
+        setBusy(true);
+        setErr('');
+        try { await onChange(cur, a); onDone(); }
+        catch (error) { setCur(''); setErr(authError(error)); }
+        finally { setBusy(false); }
+      }}
+    >
+      <h2>Change password</h2>
+      <PasswordField id="cp0" label="Current password" value={cur} onChange={setCur} autoComplete="current-password" invalid={!!err} autoFocus />
+      <PasswordField id="cp1" label="New password" value={a} onChange={setA} autoComplete="new-password" invalid={tried && !!problem} />
+      <PasswordField id="cp2" label="Confirm new password" value={b} onChange={setB} autoComplete="new-password" invalid={tried && !!problem} />
+      <div className="err" role="alert">{err || (tried && problem)}</div>
+      <button className="btn btn-brand btn-block" disabled={busy} style={{ minHeight: 52 }}>{busy ? 'Re-encrypting…' : 'Change password'}</button>
     </form>
   );
 }

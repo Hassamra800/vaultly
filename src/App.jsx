@@ -7,9 +7,10 @@ import { emptyState, cleanTxn, totals } from './lib/core.js';
 import * as vault from './lib/vault.js';
 import { Icon } from './ui.jsx';
 import { Home, History, Insights, Budgets } from './screens.jsx';
-import Settings from './Settings.jsx';
+import Settings, { BioOffer } from './Settings.jsx';
 import TxnSheet from './TxnSheet.jsx';
-import Lock from './Lock.jsx';
+import Auth from './Auth.jsx';
+import { bioStatus, bioEnable, bioDisable, bioSupported } from './lib/biometric.js';
 
 const AUTO_LOCK_MS = 60_000;
 const TABS = [
@@ -35,24 +36,38 @@ function useTheme(theme) {
 }
 
 export default function App() {
-  const [boot] = useState(() => vault.load());
-  const [state, setState] = useState(boot.kind === 'plain' ? boot.state : boot.kind === 'empty' ? emptyState() : null);
-  const [blob, setBlob] = useState(boot.kind === 'locked' ? boot.blob : null);
+  const [auth, setAuth] = useState(() => {
+    const boot = vault.load();
+    if (boot.kind === 'locked') return boot.blob.enc === 1 ? { mode: 'legacy', blob: boot.blob } : { mode: 'login', blob: boot.blob, nonce: 0 };
+    // first run, or data from a version without accounts: create an account (existing data gets encrypted under it)
+    return { mode: 'setup', pending: boot.kind === 'plain' ? boot.state : emptyState(), migrated: boot.kind === 'plain' };
+  });
+  const [state, setState] = useState(null); // null while locked
   const [tab, setTab] = useState('home');
   const [draft, setDraft] = useState(null);
-  const keyRef = useRef(null); // { key: CryptoKey, salt } while unlocked with a passcode
+  const session = useRef(null); // { dek, header } while unlocked
   const saving = useRef(Promise.resolve());
   const dirty = useRef(false);
-  const [hasPin, setHasPin] = useState(false);
+  const [bio, setBio] = useState({ supported: bioSupported(), available: false, reason: 'web', on: false });
+  const [offerBio, setOfferBio] = useState(false);
+
+  const refreshBio = useCallback(async () => {
+    const st = await bioStatus();
+    let on = !!vault.getBio();
+    if (on && !st.enrolled) { vault.clearBio(); on = false; } // native key gone (e.g. app data restored): drop the stale wrap
+    setBio({ supported: bioSupported(), available: st.available, reason: st.reason, on });
+    return { ...st, on };
+  }, []);
 
   useTheme(state?.theme ?? 'system');
 
   // Persist after every change. Writes are chained so an older encrypt can't land after a newer one.
   useEffect(() => {
     if (!state || !dirty.current) return;
-    const snapshot = state, key = keyRef.current;
+    const snapshot = state, s = session.current;
+    if (!s) return;
     saving.current = saving.current
-      .then(() => vault.save(snapshot, key))
+      .then(() => vault.save(snapshot, s))
       .catch(() => toast.error('Could not save — storage may be full. Export a backup now.'));
   }, [state]);
 
@@ -62,17 +77,26 @@ export default function App() {
   }, []);
 
   const lock = useCallback(() => {
-    if (!keyRef.current) return;
+    if (!session.current) return;
     saving.current.then(() => {
       const res = vault.load();
-      keyRef.current = null;
-      setHasPin(false);
+      session.current = null;
       dirty.current = false;
       setDraft(null);
+      setOfferBio(false);
       setState(null);
-      setBlob(res.kind === 'locked' ? res.blob : null);
+      if (res.kind === 'locked') setAuth({ mode: 'login', blob: res.blob, nonce: Date.now() });
     });
   }, []);
+
+  const unlocked = ({ state: s, session: sess }) => {
+    session.current = sess;
+    dirty.current = false;
+    setAuth(null);
+    setState(s);
+    setTab('home');
+    refreshBio();
+  };
 
   // Auto-lock after time in background
   useEffect(() => {
@@ -126,29 +150,54 @@ export default function App() {
       return { ...s, budgets };
     });
 
-  const setPin = async (pin) => {
-    const k = await vault.makeKey(pin);
-    await saving.current;
-    keyRef.current = k;
-    setHasPin(true);
-    await vault.save(state, k);
-    toast.success('Passcode set — your data is now encrypted');
+  const createAccount = async (username, password) => {
+    const pending = auth.pending;
+    await bioDisable().catch(() => {}); // never let an old fingerprint key outlive its account
+    const sess = await vault.createAccount(username, password, pending);
+    unlocked({ state: pending, session: sess });
+    toast.success(`Welcome to Vaultly, ${username}!`);
+    const st = await refreshBio();
+    if (st.available) setOfferBio(true);
   };
-  const removePin = async () => {
-    await saving.current;
-    keyRef.current = null;
-    setHasPin(false);
-    await vault.save(state, null);
-    toast('Passcode removed');
+
+  /** Re-check password, then have the phone's Keystore wrap the data key behind a fingerprint. */
+  const enableBio = async (password) => {
+    const secret = await vault.exportKeyForBiometric(session.current, password); // throws 'wrong' | 'wait'
+    try {
+      vault.setBio(await bioEnable(secret));
+      setBio((b) => ({ ...b, on: true }));
+      toast.success('Fingerprint unlock is on');
+      return true;
+    } catch (err) {
+      vault.clearBio(); // native side deleted the old key before enrolling
+      setBio((b) => ({ ...b, on: false }));
+      if (err?.code !== 'CANCELLED') toast.error(err?.code === 'LOCKOUT' ? 'Too many attempts. Try again later.' : 'Could not turn on fingerprint unlock.');
+      return false;
+    }
   };
-  const eraseAll = () => {
+  const disableBio = async () => {
+    await bioDisable().catch(() => {});
+    vault.clearBio();
+    setBio((b) => ({ ...b, on: false }));
+    toast('Fingerprint unlock turned off');
+  };
+  const changePassword = async (current, next) => {
+    const sess = await vault.changePassword(session.current, current, next);
+    await saving.current;
+    await vault.save(state, sess);
+    session.current = sess;
+    toast.success('Password changed');
+  };
+
+  const eraseAll = async () => {
+    await bioDisable().catch(() => {});
     vault.wipe();
-    keyRef.current = null;
-    setHasPin(false);
+    session.current = null;
     dirty.current = false;
-    setBlob(null);
-    setState(emptyState());
+    setState(null);
     setTab('home');
+    setBio((b) => ({ ...b, on: false }));
+    setAuth({ mode: 'setup', pending: emptyState(), migrated: false });
     toast('All data erased');
   };
 
@@ -156,9 +205,11 @@ export default function App() {
     return (
       <MotionConfig reducedMotion="user">
         <Ambient />
-        <Lock
-          blob={blob}
-          onUnlock={({ state, vaultKey }) => { keyRef.current = vaultKey; setHasPin(true); dirty.current = false; setState(state); setBlob(null); }}
+        <Auth
+          auth={auth}
+          onCreate={createAccount}
+          onUnlock={unlocked}
+          onLegacyUnlocked={(s) => setAuth({ mode: 'setup', pending: s, migrated: true })}
           onErase={eraseAll}
         />
         <Toaster position="top-center" richColors />
@@ -172,7 +223,11 @@ export default function App() {
     insights: <Insights state={state} />,
     budgets: <Budgets state={state} setBudget={setBudget} />,
     settings: (
-      <Settings state={state} update={update} hasPin={hasPin} setPin={setPin} removePin={removePin} lockNow={lock} eraseAll={eraseAll} />
+      <Settings
+        state={state} update={update} user={session.current?.header.user} bio={bio}
+        onEnableBio={enableBio} onDisableBio={disableBio} onChangePassword={changePassword}
+        lockNow={lock} eraseAll={eraseAll}
+      />
     ),
   };
 
@@ -219,6 +274,7 @@ export default function App() {
         ))}
       </nav>
 
+      <BioOffer open={offerBio} onClose={() => setOfferBio(false)} onEnable={enableBio} />
       <TxnSheet draft={draft} currency={state.currency} balance={balance} onSave={saveTxn} onDelete={deleteTxn} onClose={() => setDraft(null)} />
       <Toaster position="top-center" richColors closeButton={false} toastOptions={{ style: { borderRadius: 14 } }} offset={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)' }} />
     </MotionConfig>

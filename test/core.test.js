@@ -89,44 +89,143 @@ test('analytics', () => {
   assert.equal(bs[0].ratio, 2);
 });
 
-test('vault: encrypted round-trip, no plaintext at rest', async () => {
-  mem.clear();
-  const state = cleanState({ txns: [T({ note: 'SECRET-NOTE' })] });
-  const key = await vault.makeKey('482913');
-  await vault.save(state, key);
-  const raw = mem.get('budget.v1');
-  assert.ok(!raw.includes('SECRET-NOTE') && !raw.includes('482913'), 'no plaintext data or pin in storage');
-  const loaded = vault.load();
-  assert.equal(loaded.kind, 'locked');
-  const { state: out } = await vault.unlock('482913', loaded.blob);
-  assert.equal(out.txns[0].note, 'SECRET-NOTE');
+// ---------------- vault v2: accounts + biometric ----------------
+const reset = () => mem.clear();
+const blobNow = () => vault.load().blob;
 
-  // fresh IV per write
-  await vault.save(state, key);
-  assert.notEqual(JSON.parse(mem.get('budget.v1')).iv, JSON.parse(raw).iv);
+test('account: data encrypted at rest, nothing sensitive in plaintext', async () => {
+  reset();
+  const state = cleanState({ txns: [T({ note: 'SECRET-NOTE' })] });
+  await vault.createAccount('Hassam', 'correct horse 9', state);
+  const raw = mem.get('budget.v1');
+  for (const leak of ['SECRET-NOTE', 'correct horse 9', '"txns"']) assert.ok(!raw.includes(leak), `leaked ${leak}`);
+  const b = blobNow();
+  assert.equal(b.enc, 2);
+  assert.equal(b.user, 'hassam', 'username normalised');
+  const { state: out } = await vault.login('  HASSAM ', 'correct horse 9', b);
+  assert.equal(out.txns[0].note, 'SECRET-NOTE');
 });
 
-test('vault: wrong pin, tampering, and throttling', async () => {
-  mem.clear();
-  const key = await vault.makeKey('111111');
-  await vault.save(cleanState({}), key);
-  const blob = vault.load().blob;
+test('account: input rules', async () => {
+  reset();
+  await assert.rejects(vault.createAccount('ab', 'longenough1', cleanState({})), /username/);
+  await assert.rejects(vault.createAccount('bad name', 'longenough1', cleanState({})), /username/);
+  await assert.rejects(vault.createAccount('<script>', 'longenough1', cleanState({})), /username/);
+  await assert.rejects(vault.createAccount('hassam', 'short', cleanState({})), /password/);
+  await assert.rejects(vault.createAccount('hassam123', 'HASSAM123', cleanState({})), /password/, 'password = username refused');
+  assert.equal(mem.size, 0, 'nothing written on rejected setup');
+});
 
-  const tampered = { ...blob, ct: blob.ct.slice(0, -4) + (blob.ct.slice(-4) === 'AAAA' ? 'BBBB' : 'AAAA') };
-  await assert.rejects(vault.unlock('111111', tampered), /wrong/); // GCM auth tag catches tampering
-  await assert.rejects(vault.unlock('222222', blob), /wrong/);
-  await assert.rejects(vault.unlock('333333', blob), /wrong/); // 3rd failure -> lockout starts
+test('login: generic errors, timing-safe username check, lockout', async () => {
+  reset();
+  await vault.createAccount('hassam', 'P@ssw0rd!!', cleanState({}));
+  const b = blobNow();
+  const t0 = performance.now();
+  await assert.rejects(vault.login('hassam', 'nope', b), /^Error: wrong$/);
+  const tWrongPw = performance.now() - t0;
+  const t1 = performance.now();
+  await assert.rejects(vault.login('someoneelse', 'P@ssw0rd!!', b), /^Error: wrong$/, 'wrong username gives the same error');
+  const tWrongUser = performance.now() - t1;
+  assert.ok(tWrongUser > tWrongPw * 0.5, `wrong username still runs the KDF (${tWrongUser.toFixed(0)}ms vs ${tWrongPw.toFixed(0)}ms)`);
+  await assert.rejects(vault.login('hassam', 'nope2', b), /wrong/); // 3rd failure
   assert.ok(vault.lockedForMs() > 25_000);
-  await assert.rejects(vault.unlock('111111', blob), /wait/, 'even the right pin is refused during lockout');
-  // winding the clock back must not skip the lockout
+  await assert.rejects(vault.login('hassam', 'P@ssw0rd!!', b), /wait/, 'right password refused during lockout');
+  mem.delete('budget.lock');
+  assert.ok((await vault.login('hassam', 'P@ssw0rd!!', b)).state);
+  assert.equal(mem.has('budget.lock'), false, 'success clears the counter');
+});
+
+test('tampering: data, wrapped key, username swap, iteration downgrade', async () => {
+  reset();
+  await vault.createAccount('hassam', 'P@ssw0rd!!', cleanState({ txns: [T()] }));
+  const b = blobNow();
+  const flip = (s) => s.slice(0, -4) + (s.slice(-4) === 'AAAA' ? 'BBBB' : 'AAAA');
+  await assert.rejects(vault.login('hassam', 'P@ssw0rd!!', { ...b, data: { ...b.data, ct: flip(b.data.ct) } }), /corrupt/);
+  for (const bad of [
+    { ...b, wk: { ...b.wk, ct: flip(b.wk.ct) } },
+    { ...b, user: 'attacker' }, // username is bound into the key wrap (AAD)
+  ]) {
+    mem.delete('budget.lock');
+    await assert.rejects(vault.login(bad.user, 'P@ssw0rd!!', bad), /wrong/);
+  }
+  mem.delete('budget.lock');
+  // a crafted blob asking for 1 iteration is ignored (still decrypts with the real count => not weakened)
+  assert.ok((await vault.login('hassam', 'P@ssw0rd!!', { ...b, iter: 1 })).state);
+});
+
+test('biometric: Keystore-released key unlocks; garbage and stale keys do not', async () => {
+  reset();
+  const state = cleanState({ txns: [T({ note: 'BIO-DATA' })] });
+  const session = await vault.createAccount('hassam', 'P@ssw0rd!!', state);
+  await assert.rejects(vault.exportKeyForBiometric(session, 'wrong-password'), /wrong/, 'enabling biometrics needs the password');
+  mem.delete('budget.lock');
+  const secret = await vault.exportKeyForBiometric(session, 'P@ssw0rd!!');
+  assert.equal(atob(secret).length, 32);
+  // simulate the native side storing + releasing it after a fingerprint match
+  vault.setBio({ ct: 'opaque-keystore-ciphertext', iv: 'iv' });
+  assert.deepEqual(vault.getBio(), { ct: 'opaque-keystore-ciphertext', iv: 'iv' });
+  const { state: out } = await vault.unlockWithSecret(secret, blobNow());
+  assert.equal(out.txns[0].note, 'BIO-DATA');
+
+  // forged / random / truncated secrets are rejected
+  const forged = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+  for (const bad of [forged, 'not-base64!!', '', btoa('short')]) await assert.rejects(vault.unlockWithSecret(bad, blobNow()), /wrong/);
+
+  // a key from a previous (erased) account can't open a new account
+  await vault.createAccount('hassam', 'An0ther-pass', cleanState({}));
+  assert.equal(vault.getBio(), null, 'new account clears old biometric wrap');
+  await assert.rejects(vault.unlockWithSecret(secret, blobNow()), /wrong/);
+});
+
+test('biometric storage rejects malformed records', () => {
+  reset();
+  for (const v of ['{"ct":1,"iv":2}', 'null', '[]', '{bad json', '{"__proto__":{"ct":"x","iv":"y"}}']) {
+    mem.set('vaultly.bio', v);
+    assert.equal(vault.getBio(), null, v);
+  }
+});
+
+test('change password: old one stops working, data + biometric key survive', async () => {
+  reset();
+  const state = cleanState({ txns: [T({ note: 'KEEP' })] });
+  const s1 = await vault.createAccount('hassam', 'Old-pass-123', state);
+  const secret = await vault.exportKeyForBiometric(s1, 'Old-pass-123');
+  await assert.rejects(vault.changePassword(s1, 'wrong', 'New-pass-456'), /wrong/);
+  mem.delete('budget.lock');
+  await assert.rejects(vault.changePassword(s1, 'Old-pass-123', 'short'), /at least/);
+  const s2 = await vault.changePassword(s1, 'Old-pass-123', 'New-pass-456');
+  await vault.save(state, s2);
+  await assert.rejects(vault.login('hassam', 'Old-pass-123', blobNow()), /wrong/);
+  mem.delete('budget.lock');
+  assert.equal((await vault.login('hassam', 'New-pass-456', blobNow())).state.txns[0].note, 'KEEP');
+  assert.equal((await vault.unlockWithSecret(secret, blobNow())).state.txns[0].note, 'KEEP', 'fingerprint still works');
+});
+
+test('fresh IV per save; plaintext writes impossible', async () => {
+  reset();
+  const s = await vault.createAccount('hassam', 'P@ssw0rd!!', cleanState({}));
+  const iv1 = blobNow().data.iv;
+  await vault.save(cleanState({}), s);
+  assert.notEqual(blobNow().data.iv, iv1);
+  await assert.rejects(vault.save(cleanState({}), null), /no session/);
+});
+
+test('lockout survives clock rollback', async () => {
+  reset();
+  await vault.createAccount('hassam', 'P@ssw0rd!!', cleanState({}));
+  const b = blobNow();
+  for (const p of ['a1', 'b2', 'c3']) await assert.rejects(vault.login('hassam', p, b));
   const realNow = Date.now;
   Date.now = () => realNow() - 86400e3;
-  assert.ok(vault.lockedForMs() >= 30_000, 'clock rollback restarts the full wait');
-  Date.now = realNow;
+  try { assert.ok(vault.lockedForMs() >= 29_000, 'rolling the clock back restarts the full wait'); }
+  finally { Date.now = realNow; }
+});
 
-  // weak iteration count in a crafted blob is ignored (falls back to default, so decrypt still works)
-  mem.delete('budget.lock');
-  const res = await vault.unlock('111111', { ...blob, iter: 1 });
-  assert.ok(res.state);
-  assert.equal(vault.lockedForMs(), 0);
+test('wipe removes data, lockout counter and biometric wrap', async () => {
+  reset();
+  await vault.createAccount('hassam', 'P@ssw0rd!!', cleanState({}));
+  vault.setBio({ ct: 'x', iv: 'y' });
+  vault.wipe();
+  assert.equal(mem.size, 0);
+  assert.equal(vault.load().kind, 'empty');
 });

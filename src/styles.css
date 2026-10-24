@@ -482,3 +482,27 @@ button.setting:active { background: var(--track); }
 :root[data-theme='dark'] .wordmark { background-image: linear-gradient(120deg, #e8f1f4 0%, #2de0c5 60%, #04c6bd 100%); }
 .brand { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border-radius: 999px; font-size: 15px; }
 .brand img { border-radius: 7px; display: block; }
+
+/* ---------- Auth ---------- */
+.pw-wrap { position: relative; }
+.pw-wrap .input { padding-right: 64px; }
+.pw-toggle {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  min-height: 34px; padding: 0 10px; border-radius: 8px;
+  font-size: 13px; font-weight: 600; color: var(--teal);
+}
+.strength { display: flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 600; }
+.strength-bar { flex: 1; height: 6px; border-radius: 99px; background: var(--track); overflow: hidden; }
+.strength-bar > div { height: 100%; border-radius: inherit; }
+.bio-btn {
+  display: grid; justify-items: center; gap: 8px;
+  padding: 14px; border-radius: 18px;
+  color: var(--teal); font-size: 13px; font-weight: 600;
+  border: 1px dashed rgba(4, 198, 189, 0.5);
+  background: rgba(4, 198, 189, 0.08);
+  transition: transform 140ms var(--ease-out), background-color 160ms ease;
+}
+.bio-btn svg { width: 44px; height: 44px; animation: bio-pulse 2.4s var(--ease-in-out) infinite; }
+.bio-btn:active { transform: scale(0.97); }
+@keyframes bio-pulse { 50% { opacity: 0.55; } }
+.lock-card .field label { text-align: left; }

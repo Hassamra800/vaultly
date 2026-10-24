@@ -41,6 +41,7 @@ export const emptyState = () => ({
   theme: 'system',
   txns: [],
   budgets: {},
+  loans: [],
 });
 
 /** "1,234.5" -> 123450 (minor units). Returns null for anything invalid, zero or negative. */
@@ -112,7 +113,100 @@ export function cleanState(raw) {
       if (Number.isSafeInteger(v) && v > 0 && v <= MAX_MINOR) s.budgets[id] = v;
     }
   }
+  const seenLoans = new Set();
+  for (const l of Array.isArray(raw.loans) ? raw.loans.slice(0, 2000) : []) {
+    const c = cleanLoan(l);
+    if (c && !seenLoans.has(c.id)) { seenLoans.add(c.id); s.loans.push(c); }
+  }
   return s;
+}
+
+// ---------- loans (money I lent / borrowed) ----------
+// One record per person + direction. Its history is a list of entries:
+//   'add'   = lent/borrowed (more) money      'repay' = some or all of it came back
+// Outstanding = sum(add) - sum(repay), never below zero.
+export const NAME_MAX = 40;
+export const personKey = (name) => cleanText(name, NAME_MAX).toLowerCase();
+
+function cleanEntry(e) {
+  if (!e || typeof e !== 'object') return null;
+  const kind = e.kind === 'add' || e.kind === 'repay' ? e.kind : null;
+  const amount = Number(e.amount);
+  if (!kind || !Number.isSafeInteger(amount) || amount <= 0 || amount > MAX_MINOR || !isDate(e.date)) return null;
+  const id = typeof e.id === 'string' && /^[\w-]{6,64}$/.test(e.id) ? e.id : newId();
+  return { id, kind, amount, note: cleanText(e.note), date: e.date, createdAt: Number.isFinite(e.createdAt) ? e.createdAt : Date.now() };
+}
+
+export function cleanLoan(l) {
+  if (!l || typeof l !== 'object') return null;
+  const direction = l.direction === 'lent' || l.direction === 'borrowed' ? l.direction : null;
+  const person = cleanText(l.person, NAME_MAX);
+  if (!direction || !person) return null;
+  const entries = (Array.isArray(l.entries) ? l.entries.slice(0, 1000) : []).map(cleanEntry).filter(Boolean);
+  if (!entries.some((e) => e.kind === 'add')) return null;
+  const id = typeof l.id === 'string' && /^[\w-]{6,64}$/.test(l.id) ? l.id : newId();
+  const loan = { id, direction, person, entries };
+  // repayments can't exceed what was given: a crafted backup must not create a negative debt
+  return loanSummary(loan).overpaid ? null : loan;
+}
+
+export function loanSummary(loan) {
+  let given = 0, repaid = 0, last = '';
+  for (const e of loan.entries) {
+    e.kind === 'add' ? (given += e.amount) : (repaid += e.amount);
+    if (e.date > last) last = e.date;
+  }
+  return { given, repaid, outstanding: Math.max(0, given - repaid), overpaid: repaid > given, settled: repaid >= given, last };
+}
+
+export function loanTotals(loans) {
+  let lent = 0, borrowed = 0;
+  for (const l of loans) {
+    const { outstanding } = loanSummary(l);
+    l.direction === 'lent' ? (lent += outstanding) : (borrowed += outstanding);
+  }
+  return { lent, borrowed };
+}
+
+/**
+ * Add an entry. For 'add' the person's record is found by name (case-insensitive) or created;
+ * for 'repay' it must exist and the amount can't exceed what is still owed.
+ * Returns { loans } or { error }. Never mutates the input.
+ */
+export function addLoanEntry(loans, { loanId, person, direction, kind, amount, note, date }) {
+  const entry = cleanEntry({ kind, amount, note, date });
+  if (!entry) return { error: 'Check the amount and date' };
+  if (date > todayISO()) return { error: 'Pick a date that is not in the future' };
+  let idx = loanId ? loans.findIndex((l) => l.id === loanId) : -1;
+  if (idx < 0 && !loanId) {
+    const key = personKey(person);
+    if (!key) return { error: 'Enter a name' };
+    if (direction !== 'lent' && direction !== 'borrowed') return { error: 'Choose lent or borrowed' };
+    idx = loans.findIndex((l) => l.direction === direction && personKey(l.person) === key);
+    if (idx < 0) {
+      if (kind !== 'add') return { error: 'Nothing to repay yet' };
+      return { loans: [...loans, { id: newId(), direction, person: cleanText(person, NAME_MAX), entries: [entry] }] };
+    }
+  }
+  if (idx < 0) return { error: 'Loan not found' };
+  const loan = loans[idx];
+  if (kind === 'repay' && entry.amount > loanSummary(loan).outstanding) return { error: 'That is more than what is still owed' };
+  const next = [...loans];
+  next[idx] = { ...loan, entries: [...loan.entries, entry] };
+  return { loans: next };
+}
+
+/** Remove one history entry (to fix a mistake). Refused if it would leave repayments above the total. */
+export function removeLoanEntry(loans, loanId, entryId) {
+  const idx = loans.findIndex((l) => l.id === loanId);
+  if (idx < 0) return { error: 'Loan not found' };
+  const entries = loans[idx].entries.filter((e) => e.id !== entryId);
+  const next = [...loans];
+  if (!entries.length) { next.splice(idx, 1); return { loans: next }; } // last entry gone -> record gone
+  const loan = { ...loans[idx], entries };
+  if (loanSummary(loan).overpaid) return { error: 'Remove the repayments first — they would be more than the amount given' };
+  next[idx] = loan;
+  return { loans: next };
 }
 
 // ---------- money ----------

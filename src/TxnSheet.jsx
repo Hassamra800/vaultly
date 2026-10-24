@@ -24,7 +24,7 @@ function Form({ draft, currency, balance, onSave, onDelete }) {
 
   useEffect(() => {
     // focus after the sheet slides in, so iOS doesn't jump the layout mid-animation
-    const t = setTimeout(() => amountRef.current?.focus({ preventScroll: true }), 380);
+    const t = setTimeout(() => amountRef.current?.focus({ preventScroll: true }), 280);
     return () => clearTimeout(t);
   }, []);
 

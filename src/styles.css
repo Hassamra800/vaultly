@@ -27,7 +27,7 @@
   --bg: #e9f3f5;
   --text: var(--deep);
   --muted: var(--slate);
-  --glass: rgba(255, 255, 255, 0.58);
+  --glass: rgba(255, 255, 255, 0.66);
   --glass-strong: rgba(255, 255, 255, 0.82);
   --glass-border: rgba(255, 255, 255, 0.75);
   --hairline: rgba(1, 55, 101, 0.08);
@@ -45,7 +45,7 @@
   --bg: #01121f;
   --text: #e8f1f4;
   --muted: #8fa6b8;
-  --glass: rgba(255, 255, 255, 0.06);
+  --glass: rgba(255, 255, 255, 0.075);
   --glass-strong: rgba(9, 32, 52, 0.86);
   --glass-border: rgba(255, 255, 255, 0.1);
   --hairline: rgba(255, 255, 255, 0.07);
@@ -93,22 +93,17 @@ input, textarea, select { font: inherit; font-size: 16px; color: inherit; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .muted { color: var(--muted); }
 
-/* ---------- Ambient background ---------- */
-.ambient { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.ambient span {
-  position: absolute;
-  width: 60vmax; height: 60vmax;
-  border-radius: 50%;
-  filter: blur(60px);
-  will-change: transform;
+/* ---------- Ambient background ----------
+   Static gradients, painted once. (Animated blurred layers forced every frosted card to re-blur
+   on every frame, which made the app janky on Android.) */
+.ambient {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60vmax 60vmax at 0% 0%, var(--blob-a), transparent 70%),
+    radial-gradient(70vmax 70vmax at 100% 100%, var(--blob-b), transparent 70%),
+    radial-gradient(40vmax 40vmax at 60% 45%, var(--blob-c), transparent 70%);
 }
-.ambient span:nth-child(1) { background: var(--blob-a); top: -25vmax; left: -15vmax; animation: drift 28s var(--ease-in-out) infinite alternate; }
-.ambient span:nth-child(2) { background: var(--blob-b); bottom: -30vmax; right: -20vmax; animation: drift 34s var(--ease-in-out) infinite alternate-reverse; }
-.ambient span:nth-child(3) { background: var(--blob-c); top: 35%; left: 40%; width: 35vmax; height: 35vmax; animation: drift 22s var(--ease-in-out) infinite alternate; }
-@keyframes drift {
-  from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(8vmax, 6vmax, 0) scale(1.12); }
-}
+.ambient span { display: none; }
 
 /* ---------- Glass ---------- */
 .glass {
@@ -116,8 +111,12 @@ input, textarea, select { font: inherit; font-size: 16px; color: inherit; }
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  backdrop-filter: blur(20px) saturate(160%);
+}
+/* Real backdrop blur only on layers that float over moving content. Cards sit on the soft static
+   gradient, where a blur is invisible but costs a GPU pass per card on every scroll frame. */
+.nav.glass {
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass { background: var(--glass-strong); }
@@ -144,7 +143,7 @@ input, textarea, select { font: inherit; font-size: 16px; color: inherit; }
   transform: translateX(-50%);
   width: min(528px, calc(100% - 32px));
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   padding: 6px;
   border-radius: 20px;
   z-index: 20;
@@ -154,9 +153,10 @@ input, textarea, select { font: inherit; font-size: 16px; color: inherit; }
   position: relative;
   display: grid; justify-items: center; gap: 2px;
   padding: 8px 0 6px;
-  font-size: 11px; font-weight: 600;
+  font-size: 10.5px; font-weight: 600;
   color: var(--muted);
   border-radius: 14px;
+  min-width: 0;
   transition: color 160ms ease, transform 120ms var(--ease-out);
 }
 .nav button:active { transform: scale(0.94); }
@@ -261,7 +261,6 @@ input, textarea, select { font: inherit; font-size: 16px; color: inherit; }
   padding: 10px 12px; border-radius: 14px;
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
   min-width: 0;
 }
 .hero-chip .ico { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; flex: none; }
@@ -506,3 +505,22 @@ button.setting:active { background: var(--track); }
 .bio-btn:active { transform: scale(0.97); }
 @keyframes bio-pulse { 50% { opacity: 0.55; } }
 .lock-card .field label { text-align: left; }
+
+/* ---------- Loans ---------- */
+.avatar { flex: none; display: grid; place-items: center; border-radius: 50%; font-weight: 700; font-family: var(--font-head); }
+.loan-stat { text-align: left; transition: transform 120ms var(--ease-out), box-shadow 160ms ease; }
+.loan-stat:active { transform: scale(0.98); }
+.loan-stat[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--teal), var(--shadow); }
+.loan-row .meta { display: grid; gap: 4px; }
+.loan-row .progress { height: 5px; margin-top: 2px; }
+.loan-big { font-family: var(--font-head); font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
+.entry-ico { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 10px; font-weight: 700; }
+.entry-ico.add { background: var(--track); }
+.entry-ico.repay { background: rgba(46, 139, 117, 0.15); color: var(--success); }
+.loan-summary { display: grid; grid-template-columns: auto 1fr 1fr auto; gap: 12px; align-items: center; width: 100%; text-align: left; }
+.loan-summary small { display: block; font-size: 12px; }
+.loan-summary strong { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loan-summary .s-ico { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: rgba(4, 198, 189, 0.14); color: var(--teal); }
+.loan-summary .s-ico svg { width: 18px; height: 18px; }
+.hello { overflow-wrap: anywhere; }
+@media (max-width: 380px) { .nav button { font-size: 9.5px; } .nav svg { width: 20px; height: 20px; } }

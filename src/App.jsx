@@ -8,6 +8,7 @@ import * as vault from './lib/vault.js';
 import { Icon } from './ui.jsx';
 import { Home, History, Insights, Budgets } from './screens.jsx';
 import Settings, { BioOffer } from './Settings.jsx';
+import Loans from './Loans.jsx';
 import TxnSheet from './TxnSheet.jsx';
 import Auth from './Auth.jsx';
 import { bioStatus, bioEnable, bioDisable, bioSupported } from './lib/biometric.js';
@@ -16,6 +17,7 @@ const AUTO_LOCK_MS = 60_000;
 const TABS = [
   ['home', 'Home', 'home'],
   ['history', 'History', 'list'],
+  ['loans', 'Loans', 'swap'],
   ['insights', 'Insights', 'chart'],
   ['budgets', 'Budgets', 'target'],
   ['settings', 'Settings', 'gear'],
@@ -45,6 +47,7 @@ export default function App() {
   const [state, setState] = useState(null); // null while locked
   const [tab, setTab] = useState('home');
   const [draft, setDraft] = useState(null);
+  const [loanNew, setLoanNew] = useState(null); // null | 'lent' | 'borrowed' | true
   const session = useRef(null); // { dek, header } while unlocked
   const saving = useRef(Promise.resolve());
   const dirty = useRef(false);
@@ -87,6 +90,7 @@ export default function App() {
       session.current = null;
       dirty.current = false;
       setDraft(null);
+      setLoanNew(null);
       setOfferBio(false);
       setState(null);
       if (res.kind === 'locked') setAuth({ mode: 'login', blob: res.blob, nonce: Date.now() });
@@ -159,7 +163,7 @@ export default function App() {
     await bioDisable().catch(() => {}); // never let an old fingerprint key outlive its account
     const sess = await vault.createAccount(username, password, pending);
     unlocked({ state: pending, session: sess });
-    toast.success(`Welcome to Vaultly, ${username}!`);
+    toast.success(`Welcome to Vaultly, ${username.charAt(0).toUpperCase() + username.slice(1)}!`);
     const st = await refreshBio();
     if (st.available) setOfferBio(true);
   };
@@ -232,7 +236,8 @@ export default function App() {
   }
 
   const screens = {
-    home: <Home state={state} onAdd={(type) => setDraft({ type })} onEdit={setDraft} go={setTab} />,
+    home: <Home state={state} user={session.current?.header.user} onAdd={(type) => setDraft({ type })} onEdit={setDraft} go={setTab} />,
+    loans: <Loans state={state} update={update} newOpen={loanNew} setNewOpen={setLoanNew} />,
     history: <History state={state} onEdit={setDraft} />,
     insights: <Insights state={state} />,
     budgets: <Budgets state={state} setBudget={setBudget} />,
@@ -249,25 +254,18 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <Ambient />
       <main className="app">
-        <AnimatePresence mode="wait" initial={false}>
-          <motion.div
-            key={tab}
-            initial={{ opacity: 0, filter: 'blur(4px)' }}
-            animate={{ opacity: 1, filter: 'blur(0px)' }}
-            exit={{ opacity: 0, filter: 'blur(4px)', transition: { duration: 0.12 } }}
-            transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
-          >
-            {screens[tab]}
-          </motion.div>
-        </AnimatePresence>
+        {/* No exit animation to wait for: the new tab appears on the same frame as the tap. */}
+        <motion.div key={tab} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.14, ease: 'easeOut' }}>
+          {screens[tab]}
+        </motion.div>
       </main>
 
       <AnimatePresence>
         {tab !== 'settings' && (
           <motion.button
             className="fab"
-            aria-label="Add transaction"
-            onClick={() => setDraft({ type: 'expense' })}
+            aria-label={tab === 'loans' ? 'Add loan' : 'Add transaction'}
+            onClick={() => (tab === 'loans' ? setLoanNew(true) : setDraft({ type: 'expense' }))}
             initial={{ opacity: 0, transform: 'scale(0.8)' }}
             animate={{ opacity: 1, transform: 'scale(1)' }}
             exit={{ opacity: 0, transform: 'scale(0.8)' }}

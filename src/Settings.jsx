@@ -31,8 +31,8 @@ export default function Settings({ state, update, user, bio, onEnableBio, onDisa
   const [sheet, setSheet] = useState(null); // 'bio' | 'password' | null
 
   const exportJSON = () => {
-    const { txns, budgets, currency } = state;
-    shareOrDownload(`vaultly-backup-${todayISO()}.json`, JSON.stringify({ v: 1, currency, txns, budgets }, null, 2), 'application/json');
+    const { txns, budgets, currency, loans } = state;
+    shareOrDownload(`vaultly-backup-${todayISO()}.json`, JSON.stringify({ v: 1, currency, txns, budgets, loans }, null, 2), 'application/json');
   };
   const exportCSV = () => shareOrDownload(`vaultly-${todayISO()}.csv`, '﻿' + toCSV(state.txns), 'text/csv');
 
@@ -45,9 +45,9 @@ export default function Settings({ state, update, user, bio, onEnableBio, onDisa
     try { parsed = JSON.parse(await f.text()); } catch { return toast.error('That is not a valid backup file.'); }
     const clean = cleanState(parsed);
     const dropped = Array.isArray(parsed?.txns) ? parsed.txns.length - clean.txns.length : 0;
-    if (!clean.txns.length) return toast.error('No valid transactions found in that file.');
-    if (!window.confirm(`Replace your current data with ${clean.txns.length} transactions from this backup?`)) return;
-    update((s) => ({ ...s, txns: clean.txns, budgets: clean.budgets, currency: clean.currency }));
+    if (!clean.txns.length && !clean.loans.length) return toast.error('No valid transactions or loans found in that file.');
+    if (!window.confirm(`Replace your current data with ${clean.txns.length} transactions and ${clean.loans.length} loans from this backup?`)) return;
+    update((s) => ({ ...s, txns: clean.txns, budgets: clean.budgets, currency: clean.currency, loans: clean.loans }));
     toast.success(`Restored ${clean.txns.length} transactions` + (dropped > 0 ? ` (${dropped} invalid skipped)` : ''));
   };
 

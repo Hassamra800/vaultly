@@ -26,6 +26,7 @@ const P = {
   shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
   chevL: 'M15 18l-6-6 6-6',
   chevR: 'M9 18l6-6-6-6',
+  swap: 'M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7',
   finger: 'M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4M14 13.12c0 2.38 0 6.38-1 8.88M17.29 21.02c.12-.6.43-2.3.5-3.02M2 12a10 10 0 0 1 18-6M2 16h.01M21.8 16c.2-2 .131-5.354 0-6M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2M8.65 22c.21-.66.45-1.32.57-2M9 6.8a6 6 0 0 1 9 5.2v2',
   key: 'M15.5 7.5 19 4M21 2l-9.6 9.6M15.5 7.5l3 3L22 7l-3-3M7.5 21a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11z',
   user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
@@ -52,7 +53,7 @@ export function Money({ value, currency, className, sign, compact }) {
       return;
     }
     const controls = animate(prev.current, value, {
-      duration: 0.6,
+      duration: 0.35,
       ease: [0.23, 1, 0.32, 1],
       onUpdate: (v) => { el.textContent = money(Math.round(v), currency, { sign, compact }); },
     });
@@ -159,7 +160,7 @@ export function Sheet({ open, onClose, children, label }) {
             initial={reduce ? { opacity: 0 } : { y: '100%' }}
             animate={reduce ? { opacity: 1 } : { y: 0 }}
             exit={reduce ? { opacity: 0 } : { y: '100%', transition: { duration: 0.22, ease: [0.32, 0.72, 0, 1] } }}
-            transition={{ duration: 0.42, ease: [0.32, 0.72, 0, 1] }}
+            transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
             drag="y"
             dragListener={false}
             dragControls={controls}
@@ -179,9 +180,9 @@ export function Sheet({ open, onClose, children, label }) {
 }
 
 export const stagger = {
-  container: { animate: { transition: { staggerChildren: 0.05 } } },
+  container: { animate: { transition: { staggerChildren: 0.02 } } },
   item: {
-    initial: { opacity: 0, transform: 'translateY(10px)' },
-    animate: { opacity: 1, transform: 'translateY(0px)', transition: { duration: 0.4, ease: [0.23, 1, 0.32, 1] } },
+    initial: { opacity: 0, transform: 'translateY(6px)' },
+    animate: { opacity: 1, transform: 'translateY(0px)', transition: { duration: 0.22, ease: [0.23, 1, 0.32, 1] } },
   },
 };

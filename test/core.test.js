@@ -237,3 +237,56 @@ test('wipe removes data, lockout counter and biometric wrap', async () => {
   assert.equal(mem.size, 0);
   assert.equal(vault.load().kind, 'empty');
 });
+
+// ---------------- loans ----------------
+test('loans: lend, lend more to same person, partial + full repayment', () => {
+  const { addLoanEntry, loanSummary, loanTotals } = core;
+  const d = '2026-10-01';
+  let { loans } = addLoanEntry([], { person: 'Ali Khan', direction: 'lent', kind: 'add', amount: 500000, date: d });
+  ({ loans } = addLoanEntry(loans, { person: '  ali KHAN ', direction: 'lent', kind: 'add', amount: 200000, date: d }));
+  assert.equal(loans.length, 1, 'same person (case/space-insensitive) merges');
+  assert.equal(loanSummary(loans[0]).outstanding, 700000);
+  const id = loans[0].id;
+  ({ loans } = addLoanEntry(loans, { loanId: id, kind: 'repay', amount: 250000, date: d }));
+  assert.equal(loanSummary(loans[0]).outstanding, 450000);
+  assert.match(addLoanEntry(loans, { loanId: id, kind: 'repay', amount: 450001, date: d }).error, /more than/);
+  ({ loans } = addLoanEntry(loans, { loanId: id, kind: 'repay', amount: 450000, date: d }));
+  assert.ok(loanSummary(loans[0]).settled);
+  // borrowing from the same person is a separate record
+  ({ loans } = addLoanEntry(loans, { person: 'Ali Khan', direction: 'borrowed', kind: 'add', amount: 100000, date: d }));
+  assert.equal(loans.length, 2);
+  assert.deepEqual(loanTotals(loans), { lent: 0, borrowed: 100000 });
+});
+
+test('loans: rejects bad input and never mutates', () => {
+  const { addLoanEntry } = core;
+  const base = addLoanEntry([], { person: 'Sara', direction: 'borrowed', kind: 'add', amount: 1000, date: '2026-10-01' }).loans;
+  const frozen = JSON.stringify(base);
+  for (const bad of [
+    { person: '', direction: 'lent', kind: 'add', amount: 100, date: '2026-10-01' },
+    { person: 'X', direction: 'stolen', kind: 'add', amount: 100, date: '2026-10-01' },
+    { person: 'X', direction: 'lent', kind: 'add', amount: -5, date: '2026-10-01' },
+    { person: 'X', direction: 'lent', kind: 'add', amount: 1.5, date: '2026-10-01' },
+    { person: 'X', direction: 'lent', kind: 'add', amount: 100, date: '2999-01-01' },
+    { person: 'Nobody', direction: 'lent', kind: 'repay', amount: 100, date: '2026-10-01' },
+    { loanId: 'missing-id', kind: 'repay', amount: 1, date: '2026-10-01' },
+  ]) assert.ok(addLoanEntry(base, bad).error, JSON.stringify(bad));
+  assert.equal(JSON.stringify(base), frozen);
+});
+
+test('loans: removing entries, and crafted backups', () => {
+  const { addLoanEntry, removeLoanEntry, cleanLoan } = core;
+  let { loans } = addLoanEntry([], { person: 'Bilal', direction: 'lent', kind: 'add', amount: 1000, date: '2026-10-01' });
+  ({ loans } = addLoanEntry(loans, { loanId: loans[0].id, kind: 'repay', amount: 600, date: '2026-10-02' }));
+  const [add, repay] = loans[0].entries;
+  assert.match(removeLoanEntry(loans, loans[0].id, add.id).error, /repayments/, "can't delete the loan out from under a repayment");
+  ({ loans } = removeLoanEntry(loans, loans[0].id, repay.id));
+  ({ loans } = removeLoanEntry(loans, loans[0].id, add.id));
+  assert.equal(loans.length, 0, 'last entry removed -> record removed');
+  // overpaid / malformed records from a crafted backup are dropped
+  assert.equal(cleanLoan({ direction: 'lent', person: 'X', entries: [{ kind: 'add', amount: 100, date: '2026-10-01' }, { kind: 'repay', amount: 500, date: '2026-10-01' }] }), null);
+  assert.equal(cleanLoan({ direction: 'lent', person: '<img src=x onerror=1>', entries: [] }), null);
+  const s = cleanState({ loans: [{ direction: 'lent', person: 'A‮b', entries: [{ kind: 'add', amount: 100, date: '2026-10-01', __proto__: { x: 1 } }] }, 'junk', null] });
+  assert.equal(s.loans.length, 1);
+  assert.equal(s.loans[0].person, 'Ab', 'bidi override stripped');
+});

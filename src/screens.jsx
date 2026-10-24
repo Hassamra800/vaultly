@@ -2,7 +2,7 @@ import { useMemo, useState, useDeferredValue } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   CATEGORIES, totals, inRange, periodRange, byCategory, monthlySeries, dailySeries,
-  budgetStatus, insights, money, parseAmount,
+  budgetStatus, insights, money, parseAmount, loanTotals,
 } from './lib/core.js';
 import { Icon, Money, TxnRow, Tabs, Progress, CatIcon, Sheet, fmtDate, stagger } from './ui.jsx';
 import { Donut, MonthBars, DailyTrend } from './charts.jsx';
@@ -18,19 +18,21 @@ function greeting() {
 }
 
 // ================= HOME =================
-export function Home({ state, onAdd, onEdit, go }) {
+export function Home({ state, user, onAdd, onEdit, go }) {
   const { currency, txns } = state;
   const all = useMemo(() => totals(txns), [txns]);
   const month = useMemo(() => totals(inRange(txns, periodRange('month'))), [txns]);
   const alerts = useMemo(() => budgetStatus(state).filter((b) => b.ratio >= 0.8), [state]);
   const recent = useMemo(() => [...txns].sort(sortTxn).slice(0, 6), [txns]);
+  const loans = useMemo(() => loanTotals(state.loans), [state.loans]);
+  const name = user ? user.charAt(0).toUpperCase() + user.slice(1) : '';
 
   return (
     <Screen>
       <Item className="screen-head">
         <div>
           <p className="muted" style={{ fontSize: 14 }}>{greeting()} 👋</p>
-          <h1>Your money</h1>
+          <h1 className="hello">{name ? `Hi, ${name}` : 'Your money'}</h1>
         </div>
         <span className="brand glass" aria-label="Vaultly">
           <img src="./icon.svg" alt="" width="22" height="22" />
@@ -74,6 +76,17 @@ export function Home({ state, onAdd, onEdit, go }) {
         </Item>
       ))}
 
+      {(loans.lent > 0 || loans.borrowed > 0) && (
+        <Item>
+          <button className="glass card loan-summary" onClick={() => go('loans')}>
+            <span className="s-ico"><Icon name="swap" /></span>
+            <span><small className="muted">You’ll receive</small><strong className="amt in">{money(loans.lent, currency)}</strong></span>
+            <span><small className="muted">You owe</small><strong style={{ color: loans.borrowed ? 'var(--critical)' : undefined }}>{money(loans.borrowed, currency)}</strong></span>
+            <Icon name="chevR" width="18" height="18" className="muted" />
+          </button>
+        </Item>
+      )}
+
       <Item className="section-title">
         <h2>Recent activity</h2>
         {txns.length > 0 && <button className="link" onClick={() => go('history')}>See all</button>}
@@ -108,6 +121,7 @@ export function History({ state, onEdit }) {
   const [q, setQ] = useState('');
   const [type, setType] = useState('all');
   const [cat, setCat] = useState('all');
+  const [limit, setLimit] = useState(150);
   const dq = useDeferredValue(q.trim().toLowerCase());
 
   const filtered = useMemo(() => {
@@ -118,13 +132,13 @@ export function History({ state, onEdit }) {
 
   const groups = useMemo(() => {
     const m = new Map();
-    for (const t of filtered.slice(0, 400)) {
+    for (const t of filtered.slice(0, limit)) {
       const k = t.date.slice(0, 7);
       if (!m.has(k)) m.set(k, []);
       m.get(k).push(t);
     }
     return [...m.entries()];
-  }, [filtered]);
+  }, [filtered, limit]);
 
   const sum = totals(filtered);
   const cats = type === 'all' ? [...CATEGORIES.expense, ...CATEGORIES.income] : CATEGORIES[type];
@@ -157,17 +171,14 @@ export function History({ state, onEdit }) {
           groups.map(([k, list]) => (
             <div key={k}>
               <div className="txn-group-label">{fmtDate(k + '-01', { month: 'long', year: 'numeric' })}</div>
-              <AnimatePresence initial={false}>
-                {list.map((t) => (
-                  <motion.div key={t.id} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}>
-                    <TxnRow t={t} currency={currency} onClick={() => onEdit(t)} />
-                  </motion.div>
-                ))}
-              </AnimatePresence>
+              {/* plain rows: a per-row animation wrapper made this tab the slowest to open */}
+              {list.map((t) => <TxnRow key={t.id} t={t} currency={currency} onClick={() => onEdit(t)} />)}
             </div>
           ))
         )}
-        {filtered.length > 400 && <p className="muted" style={{ textAlign: 'center', padding: 12, fontSize: 13 }}>Showing latest 400 — refine your search to see more.</p>}
+        {filtered.length > limit && (
+          <button className="btn btn-ghost btn-block" onClick={() => setLimit((n) => n + 150)}>Show more ({filtered.length - limit} older)</button>
+        )}
       </Item>
     </Screen>
   );

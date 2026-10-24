@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.apk
+*.log
+.DS_Store
+
+# local tooling / reference material
+.agents/
+.claude/
+skills-lock.json
+inspect360-ui-kit.pdf

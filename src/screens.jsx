@@ -1,0 +1,384 @@
+import { useMemo, useState, useDeferredValue } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  CATEGORIES, totals, inRange, periodRange, byCategory, monthlySeries, dailySeries,
+  budgetStatus, insights, money, parseAmount,
+} from './lib/core.js';
+import { Icon, Money, TxnRow, Tabs, Progress, CatIcon, Sheet, fmtDate, stagger } from './ui.jsx';
+import { Donut, MonthBars, DailyTrend } from './charts.jsx';
+
+const Item = ({ children, ...rest }) => <motion.div variants={stagger.item} {...rest}>{children}</motion.div>;
+const Screen = ({ children }) => (
+  <motion.div className="screen" variants={stagger.container} initial="initial" animate="animate">{children}</motion.div>
+);
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
+// ================= HOME =================
+export function Home({ state, onAdd, onEdit, go }) {
+  const { currency, txns } = state;
+  const all = useMemo(() => totals(txns), [txns]);
+  const month = useMemo(() => totals(inRange(txns, periodRange('month'))), [txns]);
+  const alerts = useMemo(() => budgetStatus(state).filter((b) => b.ratio >= 0.8), [state]);
+  const recent = useMemo(() => [...txns].sort(sortTxn).slice(0, 6), [txns]);
+
+  return (
+    <Screen>
+      <Item className="screen-head">
+        <div>
+          <p className="muted" style={{ fontSize: 14 }}>{greeting()} 👋</p>
+          <h1>Your money</h1>
+        </div>
+      </Item>
+
+      <Item className="hero">
+        <div className="label">Total balance</div>
+        <div className="balance"><Money value={all.net} currency={currency} /></div>
+        <div className="hero-split">
+          <div className="hero-chip">
+            <span className="ico" style={{ background: 'rgba(45,224,197,.25)', color: '#2de0c5' }}><Icon name="down" /></span>
+            <div style={{ minWidth: 0 }}><small>Received this month</small><strong><Money value={month.income} currency={currency} compact={month.income >= 1e7} /></strong></div>
+          </div>
+          <div className="hero-chip">
+            <span className="ico" style={{ background: 'rgba(217,79,79,.25)', color: '#ff8a8a' }}><Icon name="up" /></span>
+            <div style={{ minWidth: 0 }}><small>Spent this month</small><strong><Money value={month.expense} currency={currency} compact={month.expense >= 1e7} /></strong></div>
+          </div>
+        </div>
+      </Item>
+
+      <Item style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+        <button className="btn btn-secondary glass" style={{ minHeight: 52 }} onClick={() => onAdd('income')}>
+          <span style={{ color: 'var(--success)' }}><Icon name="down" /></span> Add income
+        </button>
+        <button className="btn btn-secondary glass" style={{ minHeight: 52 }} onClick={() => onAdd('expense')}>
+          <span style={{ color: 'var(--critical)' }}><Icon name="up" /></span> Add expense
+        </button>
+      </Item>
+
+      {alerts.map((b) => (
+        <Item key={b.id} className={'alert ' + (b.ratio >= 1 ? 'alert-critical' : 'alert-warning')}>
+          <Icon name="alert" width="18" height="18" style={{ flex: 'none', marginTop: 1 }} />
+          <span>
+            <strong>{b.icon} {b.label}</strong>{' '}
+            {b.ratio >= 1
+              ? `is over budget by ${money(b.used - b.limit, currency)}.`
+              : `has used ${Math.round(b.ratio * 100)}% of its monthly budget.`}
+          </span>
+        </Item>
+      ))}
+
+      <Item className="section-title">
+        <h2>Recent activity</h2>
+        {txns.length > 0 && <button className="link" onClick={() => go('history')}>See all</button>}
+      </Item>
+      <Item className="glass txn-list">
+        {recent.length === 0 ? (
+          <div className="empty">
+            <div className="big">🪙</div>
+            <h3>No transactions yet</h3>
+            <p className="muted" style={{ fontSize: 14 }}>Add the money you have right now as income to get started.</p>
+            <button className="btn btn-brand" style={{ marginTop: 8 }} onClick={() => onAdd('income')}>Add your first income</button>
+          </div>
+        ) : (
+          <AnimatePresence initial={false}>
+            {recent.map((t) => (
+              <motion.div key={t.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                <TxnRow t={t} currency={currency} onClick={() => onEdit(t)} />
+              </motion.div>
+            ))}
+          </AnimatePresence>
+        )}
+      </Item>
+    </Screen>
+  );
+}
+
+const sortTxn = (a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt;
+
+// ================= HISTORY =================
+export function History({ state, onEdit }) {
+  const { currency, txns } = state;
+  const [q, setQ] = useState('');
+  const [type, setType] = useState('all');
+  const [cat, setCat] = useState('all');
+  const dq = useDeferredValue(q.trim().toLowerCase());
+
+  const filtered = useMemo(() => {
+    return txns
+      .filter((t) => (type === 'all' || t.type === type) && (cat === 'all' || t.category === cat) && (!dq || t.note.toLowerCase().includes(dq)))
+      .sort(sortTxn);
+  }, [txns, type, cat, dq]);
+
+  const groups = useMemo(() => {
+    const m = new Map();
+    for (const t of filtered.slice(0, 400)) {
+      const k = t.date.slice(0, 7);
+      if (!m.has(k)) m.set(k, []);
+      m.get(k).push(t);
+    }
+    return [...m.entries()];
+  }, [filtered]);
+
+  const sum = totals(filtered);
+  const cats = type === 'all' ? [...CATEGORIES.expense, ...CATEGORIES.income] : CATEGORIES[type];
+
+  return (
+    <Screen>
+      <Item className="screen-head"><h1>History</h1></Item>
+      <Item className="input-icon">
+        <Icon name="search" />
+        <input className="input glass" type="search" placeholder="Search by purpose…" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" aria-label="Search transactions" maxLength={60} />
+      </Item>
+      <Item>
+        <Tabs label="Filter by type" value={type} onChange={(v) => { setType(v); setCat('all'); }} options={[['all', 'All'], ['income', 'Income'], ['expense', 'Expenses']]} />
+      </Item>
+      <Item style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <select className="input glass" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter by category" style={{ flex: 1 }}>
+          <option value="all">All categories</option>
+          {cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
+        </select>
+      </Item>
+      <Item style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 13 }}>
+        <span className="badge badge-info">{filtered.length} items</span>
+        <span className="badge badge-success">+{money(sum.income, currency)}</span>
+        <span className="badge badge-critical">−{money(sum.expense, currency)}</span>
+      </Item>
+      <Item className="glass txn-list">
+        {groups.length === 0 ? (
+          <div className="empty"><div className="big">🔍</div><h3>Nothing found</h3><p className="muted" style={{ fontSize: 14 }}>Try a different search or filter.</p></div>
+        ) : (
+          groups.map(([k, list]) => (
+            <div key={k}>
+              <div className="txn-group-label">{fmtDate(k + '-01', { month: 'long', year: 'numeric' })}</div>
+              <AnimatePresence initial={false}>
+                {list.map((t) => (
+                  <motion.div key={t.id} layout="position" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.15 } }}>
+                    <TxnRow t={t} currency={currency} onClick={() => onEdit(t)} />
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </div>
+          ))
+        )}
+        {filtered.length > 400 && <p className="muted" style={{ textAlign: 'center', padding: 12, fontSize: 13 }}>Showing latest 400 — refine your search to see more.</p>}
+      </Item>
+    </Screen>
+  );
+}
+
+// ================= INSIGHTS =================
+export function Insights({ state }) {
+  const { currency, txns } = state;
+  const [period, setPeriod] = useState('month');
+  const range = useMemo(() => periodRange(period), [period]);
+  const scoped = useMemo(() => inRange(txns, range), [txns, range]);
+  const info = useMemo(() => insights(txns, range), [txns, range]);
+  const spend = useMemo(() => byCategory(scoped, 'expense'), [scoped]);
+  const earn = useMemo(() => byCategory(scoped, 'income'), [scoped]);
+  const months = useMemo(() => monthlySeries(txns, 6), [txns]);
+  const days = useMemo(() => (period === 'week' || period === 'month' ? dailySeries(txns, range) : null), [txns, range, period]);
+
+  const rate = info.savingsRate;
+  return (
+    <Screen>
+      <Item className="screen-head"><h1>Insights</h1></Item>
+      <Item>
+        <Tabs label="Period" value={period} onChange={setPeriod} options={[['week', '7 days'], ['month', 'Month'], ['year', 'Year'], ['all', 'All']]} />
+      </Item>
+
+      <Item className="stat-grid">
+        <div className="glass stat"><small>Received</small><strong className="amt in"><Money value={info.income} currency={currency} /></strong><div className="sub">{earn[0] ? `Mostly ${earn[0].label}` : '—'}</div></div>
+        <div className="glass stat"><small>Spent</small><strong><Money value={info.expense} currency={currency} /></strong><div className="sub">{spend[0] ? `Mostly ${spend[0].label}` : '—'}</div></div>
+        <div className="glass stat"><small>Saved</small><strong style={{ color: info.net < 0 ? 'var(--critical)' : undefined }}><Money value={info.net} currency={currency} /></strong>
+          <div className="sub">{rate == null ? 'No income yet' : `${Math.round(rate * 100)}% of income`}</div></div>
+        <div className="glass stat"><small>Avg. per day</small><strong><Money value={info.avgPerDay} currency={currency} /></strong><div className="sub">{info.count} transactions</div></div>
+      </Item>
+
+      {rate != null && (
+        <Item className="glass card" style={{ display: 'grid', gap: 10 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h3>Savings health</h3>
+            <span className={'badge ' + (rate >= 0.2 ? 'badge-success' : rate >= 0 ? 'badge-warning' : 'badge-critical')}>
+              {rate >= 0.2 ? 'Healthy' : rate >= 0 ? 'Tight' : 'Overspending'}
+            </span>
+          </div>
+          <Progress ratio={Math.max(0, rate) / 0.5} color={rate >= 0.2 ? 'var(--success)' : rate >= 0 ? 'var(--warning)' : 'var(--critical)'} />
+          <p className="muted" style={{ fontSize: 13 }}>
+            {rate >= 0.2 ? 'You are saving 20% or more of what you receive. Keep it up!' : rate >= 0 ? 'Aim to save at least 20% of what you receive.' : 'You spent more than you received in this period.'}
+          </p>
+        </Item>
+      )}
+
+      <Item className="glass card" style={{ display: 'grid', gap: 14 }}>
+        <h3>Where your money goes</h3>
+        {spend.length ? <Donut data={spend} currency={currency} total={info.expense} /> : <p className="muted" style={{ fontSize: 14 }}>No expenses in this period.</p>}
+      </Item>
+
+      {days && days.some((d) => d.amount) && (
+        <Item className="glass card" style={{ display: 'grid', gap: 10 }}>
+          <h3>Daily spending</h3>
+          <DailyTrend key={period} days={days} currency={currency} />
+        </Item>
+      )}
+
+      <Item className="glass card" style={{ display: 'grid', gap: 10 }}>
+        <h3>Last 6 months</h3>
+        <MonthBars series={months} currency={currency} />
+      </Item>
+
+      {spend.length > 0 && (
+        <Item className="glass card rank">
+          <h3>Top spending</h3>
+          {spend.slice(0, 5).map((c) => (
+            <div key={c.id} className="rank-row">
+              <CatIcon id={c.id} />
+              <div className="meta">
+                <div><span>{c.label}</span><span>{money(c.amount, currency)}</span></div>
+                <Progress ratio={c.pct} color={c.color} />
+              </div>
+              <span className="muted" style={{ fontSize: 12, fontWeight: 600, width: 34, textAlign: 'right' }}>{Math.round(c.pct * 100)}%</span>
+            </div>
+          ))}
+        </Item>
+      )}
+
+      {info.biggest && (
+        <Item className="glass card" style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <CatIcon id={info.biggest.category} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <small className="muted">Biggest expense</small>
+            <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{info.biggest.note}</div>
+          </div>
+          <strong>{money(info.biggest.amount, currency)}</strong>
+        </Item>
+      )}
+
+      {earn.length > 0 && (
+        <Item className="glass card rank">
+          <h3>Income sources</h3>
+          {earn.map((c) => (
+            <div key={c.id} className="rank-row">
+              <CatIcon id={c.id} />
+              <div className="meta">
+                <div><span>{c.label}</span><span className="amt in">{money(c.amount, currency)}</span></div>
+                <Progress ratio={c.pct} color={c.color} />
+              </div>
+              <span className="muted" style={{ fontSize: 12, fontWeight: 600, width: 34, textAlign: 'right' }}>{Math.round(c.pct * 100)}%</span>
+            </div>
+          ))}
+        </Item>
+      )}
+    </Screen>
+  );
+}
+
+// ================= BUDGETS =================
+export function Budgets({ state, setBudget }) {
+  const { currency } = state;
+  const [editing, setEditing] = useState(null);
+  const status = useMemo(() => budgetStatus(state), [state]);
+  const unset = CATEGORIES.expense.filter((c) => !(c.id in state.budgets));
+  const totalLimit = status.reduce((a, b) => a + b.limit, 0);
+  const totalUsed = status.reduce((a, b) => a + b.used, 0);
+  const daysLeft = (() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate() + 1;
+  })();
+
+  return (
+    <Screen>
+      <Item className="screen-head"><h1>Budgets</h1></Item>
+      <Item className="glass card" style={{ display: 'grid', gap: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+          <div>
+            <small className="muted">Spent of monthly budgets</small>
+            <div style={{ fontFamily: 'var(--font-head)', fontSize: 22, fontWeight: 700 }}>
+              <Money value={totalUsed} currency={currency} /> <span className="muted" style={{ fontSize: 14, fontWeight: 500 }}>/ {money(totalLimit, currency)}</span>
+            </div>
+          </div>
+          <span className="badge badge-info">{daysLeft} days left</span>
+        </div>
+        <Progress ratio={totalLimit ? totalUsed / totalLimit : 0} />
+        {totalLimit > totalUsed && (
+          <p className="muted" style={{ fontSize: 13 }}>You can spend about <strong style={{ color: 'var(--text)' }}>{money(Math.floor((totalLimit - totalUsed) / daysLeft), currency)}</strong> per day for the rest of the month.</p>
+        )}
+      </Item>
+
+      {status.length > 0 && (
+        <Item className="glass" style={{ padding: 0 }}>
+          {status.map((b) => (
+            <button key={b.id} className="budget-row" style={{ width: '100%', textAlign: 'left' }} onClick={() => setEditing(b.id)}>
+              <div className="budget-top">
+                <CatIcon id={b.id} />
+                <div className="meta">
+                  <strong>{b.label}</strong>
+                  <small>{money(b.used, currency)} of {money(b.limit, currency)}</small>
+                </div>
+                <span className={'badge ' + (b.ratio >= 1 ? 'badge-critical' : b.ratio >= 0.8 ? 'badge-warning' : 'badge-success')}>
+                  {b.ratio >= 1 ? 'Over' : `${money(b.limit - b.used, currency, { compact: true })} left`}
+                </span>
+              </div>
+              <Progress ratio={b.ratio} />
+            </button>
+          ))}
+        </Item>
+      )}
+
+      {unset.length > 0 && (
+        <>
+          <Item className="section-title"><h2>Set a budget</h2></Item>
+          <Item className="chips">
+            {unset.map((c) => (
+              <button key={c.id} className="chip glass" onClick={() => setEditing(c.id)}>
+                <span className="e" aria-hidden="true">{c.icon}</span>{c.label}
+              </button>
+            ))}
+          </Item>
+        </>
+      )}
+
+      <Sheet open={!!editing} onClose={() => setEditing(null)} label="Edit budget">
+        {editing && (
+          <BudgetForm
+            key={editing}
+            id={editing}
+            currency={currency}
+            current={state.budgets[editing]}
+            onSave={(v) => { setBudget(editing, v); setEditing(null); }}
+          />
+        )}
+      </Sheet>
+    </Screen>
+  );
+}
+
+function BudgetForm({ id, currency, current, onSave }) {
+  const cat = CATEGORIES.expense.find((c) => c.id === id);
+  const [val, setVal] = useState(current ? String(current / 100) : '');
+  const [tried, setTried] = useState(false);
+  const minor = parseAmount(val);
+  return (
+    <form
+      noValidate
+      style={{ display: 'grid', gap: 16 }}
+      onSubmit={(e) => { e.preventDefault(); setTried(true); if (minor != null) onSave(minor); }}
+    >
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+        <CatIcon id={id} />
+        <div><h2>{cat.label}</h2><p className="muted" style={{ fontSize: 13 }}>Monthly spending limit</p></div>
+      </div>
+      <div className="amount-wrap">
+        <span className="cur">{currency}</span>
+        <input className="amount-input" style={{ width: `${Math.max(1, val.length) + 0.6}ch` }} inputMode="decimal" placeholder="0" autoFocus maxLength={18} value={val}
+          onChange={(e) => setVal(e.target.value.replace(/[^\d.,]/g, ''))} aria-label="Budget amount" aria-invalid={tried && minor == null} />
+      </div>
+      <div className="err" style={{ textAlign: 'center' }}>{tried && minor == null && 'Enter an amount greater than 0'}</div>
+      <button className="btn btn-brand btn-block" type="submit" style={{ minHeight: 52 }}>Save budget</button>
+      {current && <button type="button" className="btn btn-ghost btn-block danger" onClick={() => onSave(null)}>Remove budget</button>}
+    </form>
+  );
+}
+

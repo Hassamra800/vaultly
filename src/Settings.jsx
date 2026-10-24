@@ -63,7 +63,7 @@ export default function Settings({ state, update, user, bio, onEnableBio, onDisa
   };
 
   return (
-    <div className="screen">
+    <div className="screen screen-settings">
       <div className="screen-head"><h1>Settings</h1></div>
 
       <div className="section-title"><h2>Preferences</h2></div>
@@ -175,7 +175,7 @@ function BioForm({ onEnable, onDone, intro }) {
         <span className="lock-logo" style={{ width: 48, height: 48, margin: 0, borderRadius: 15 }}><Icon name="finger" /></span>
         <div><h2>Fingerprint unlock</h2><p className="muted" style={{ fontSize: 13 }}>{intro ?? 'Confirm your password to turn it on'}</p></div>
       </div>
-      <PasswordField id="bio-pw" label="Password" value={pw} onChange={setPw} autoComplete="current-password" invalid={!!err} autoFocus />
+      <PasswordField id="bio-pw" label="Password" value={pw} onChange={setPw} autoComplete="current-password" invalid={!!err} />
       <div className="err" role="alert">{err}</div>
       <button className="btn btn-brand btn-block" disabled={busy || !pw} style={{ minHeight: 52 }}>
         {busy ? 'Waiting for fingerprint…' : 'Continue'}
@@ -224,7 +224,7 @@ function PasswordForm({ user, onChange, onDone }) {
       }}
     >
       <h2>Change password</h2>
-      <PasswordField id="cp0" label="Current password" value={cur} onChange={setCur} autoComplete="current-password" invalid={!!err} autoFocus />
+      <PasswordField id="cp0" label="Current password" value={cur} onChange={setCur} autoComplete="current-password" invalid={!!err} />
       <PasswordField id="cp1" label="New password" value={a} onChange={setA} autoComplete="new-password" invalid={tried && !!problem} />
       <PasswordField id="cp2" label="Confirm new password" value={b} onChange={setB} autoComplete="new-password" invalid={tried && !!problem} />
       <div className="err" role="alert">{err || (tried && problem)}</div>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CATEGORIES, NOTE_MAX, parseAmount, cleanText, isDate, todayISO, newId, money } from './lib/core.js';
 import { Sheet, Tabs, Icon, CatGlyph } from './ui.jsx';
@@ -20,13 +20,9 @@ function Form({ draft, currency, balance, onSave, onDelete }) {
   const [note, setNote] = useState(draft.note ?? '');
   const [date, setDate] = useState(draft.date ?? todayISO());
   const [tried, setTried] = useState(false);
-  const amountRef = useRef(null);
 
-  useEffect(() => {
-    // focus after the sheet slides in, so iOS doesn't jump the layout mid-animation
-    const t = setTimeout(() => amountRef.current?.focus({ preventScroll: true }), 280);
-    return () => clearTimeout(t);
-  }, []);
+  // No auto-focus in sheets: an auto-opened keyboard swallows the first Android Back press,
+  // so closing the sheet took two presses and felt laggy.
 
   const switchType = (t) => {
     setType(t);
@@ -74,7 +70,6 @@ function Form({ draft, currency, balance, onSave, onDelete }) {
           <span className="cur">{currency}</span>
           <input
             id="amt"
-            ref={amountRef}
             className="amount-input"
             style={{ width: `${Math.max(1, amount.length) + 0.6}ch` }}
             inputMode="decimal"

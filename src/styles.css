@@ -541,13 +541,73 @@ button.setting:active { background: var(--track); }
 /* ---------- Entrances (CSS, compositor thread) ----------
    No backdrop-filter anywhere: Android WebViews often render it in software and re-run it on
    every keystroke/caret blink inside sheets, which made typing feel laggy. */
-.tab-enter { animation: fade-in 140ms ease-out both; }
-.screen > * { animation: rise 220ms var(--ease-out) both; }
+/* fill-mode backwards (not both): once finished, the animation must leave no transform/opacity behind,
+   or every screen becomes a stacking context that traps fixed-position children. */
+.tab-enter { animation: fade-in 140ms ease-out backwards; }
+.screen > * { animation: rise 220ms var(--ease-out) backwards; }
 .screen > *:nth-child(2) { animation-delay: 20ms; }
 .screen > *:nth-child(3) { animation-delay: 40ms; }
 .screen > *:nth-child(4) { animation-delay: 60ms; }
 .screen > *:nth-child(n + 5) { animation-delay: 80ms; }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
-.bar-grow { transform-box: fill-box; transform-origin: 50% 100%; animation: bar-grow 500ms var(--ease-out) both; }
+.bar-grow { transform-box: fill-box; transform-origin: 50% 100%; animation: bar-grow 500ms var(--ease-out) backwards; }
 @keyframes bar-grow { from { transform: scaleY(0); } }
+
+/* ---------- Responsive ----------
+   Phone portrait is the base. Everything below only widens or tightens it. */
+
+/* small phones */
+@media (max-width: 360px) {
+  .app { padding-left: 12px; padding-right: 12px; }
+  h1 { font-size: 23px; }
+  .stat-grid { gap: 8px; }
+  .stat { padding: 12px; }
+  .stat strong { font-size: 16px; }
+  .sheet-body { padding-left: 14px; padding-right: 14px; }
+  .amount-input { font-size: 36px; }
+}
+
+/* phones in landscape: little height, so shrink chrome */
+@media (orientation: landscape) and (max-height: 500px) {
+  .app { padding-top: calc(env(safe-area-inset-top, 0px) + 10px); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
+         padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  .hero { padding: 16px 18px; }
+  .hero .balance { font-size: 30px; margin-bottom: 12px; }
+  .nav { bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); padding: 4px; }
+  .nav button { padding: 5px 0 4px; }
+  .fab { bottom: calc(env(safe-area-inset-bottom, 0px) + 70px); width: 52px; height: 52px; }
+  .sheet { max-height: 96dvh; }
+  .lock { padding-top: 12px; padding-bottom: 12px; }
+  .lock-card { padding: 18px; gap: 12px; }
+  .lock-logo { width: 48px; height: 48px; }
+}
+
+/* tablets and up */
+@media (min-width: 720px) {
+  .app { max-width: 760px; padding-left: 24px; padding-right: 24px; }
+  .nav { width: min(600px, calc(100% - 48px)); }
+  .fab { right: max(24px, calc(50% - 356px)); }
+  .stat-grid { grid-template-columns: repeat(4, 1fr); }
+  .screen-loans .stat-grid, .screen-home .stat-grid { grid-template-columns: repeat(2, 1fr); }
+  .chips { grid-template-columns: repeat(6, 1fr); }
+  .donut-wrap { grid-template-columns: 180px 1fr; }
+  .bars { max-height: 300px; } /* charts scale with width; cap so they don't get tall on tablets */
+  /* sheets float as a card instead of a full-width drawer */
+  .sheet { bottom: 24px; width: min(560px, calc(100% - 48px)); border-radius: 26px; border-bottom: 1px solid var(--glass-border); max-height: calc(100dvh - 48px); }
+  .sheet-body { padding-bottom: 22px; }
+  .lock-card { width: min(420px, 100%); }
+}
+
+/* large tablets / desktop: Insights cards side by side */
+@media (min-width: 1000px) {
+  .app { max-width: 1080px; }
+  .fab { right: max(24px, calc(50% - 612px)); } /* outside the 1080px content column */
+  .screen-insights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .screen-insights > * { grid-column: 1 / -1; }
+  .screen-insights > .glass.card { grid-column: auto; align-self: start; }
+  .screen-home { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+  .screen-home > * { grid-column: 1 / -1; }
+  .screen-home > .hero { grid-column: 1; grid-row: span 2; }
+  .screen-home > .hero + * { grid-column: 2; align-self: end; }
+}

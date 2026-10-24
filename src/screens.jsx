@@ -8,8 +8,8 @@ import { Donut, ComboChart } from './charts.jsx';
 
 // Entrance is a CSS animation (.screen > *), so no per-item JS animation work on each tab switch.
 const Item = ({ children, ...rest }) => <div {...rest}>{children}</div>;
-const Screen = ({ children }) => (
-  <div className="screen">{children}</div>
+const Screen = ({ children, name }) => (
+  <div className={'screen' + (name ? ' screen-' + name : '')}>{children}</div>
 );
 
 function greeting() {
@@ -27,7 +27,7 @@ export function Home({ state, balance, user, onAdd, onEdit, go }) {
   const name = user ? user.charAt(0).toUpperCase() + user.slice(1) : '';
 
   return (
-    <Screen>
+    <Screen name="home">
       <Item className="screen-head">
         <div>
           <p className="muted" style={{ fontSize: 14 }}>{greeting()} 👋</p>
@@ -137,7 +137,7 @@ export function History({ state, onEdit }) {
   const cats = type === 'all' ? [...CATEGORIES.expense, ...CATEGORIES.income] : CATEGORIES[type];
 
   return (
-    <Screen>
+    <Screen name="history">
       <Item className="screen-head"><h1>History</h1></Item>
       <Item className="input-icon">
         <Icon name="search" />
@@ -189,7 +189,7 @@ export function Insights({ state }) {
 
   const rate = info.savingsRate;
   return (
-    <Screen>
+    <Screen name="insights">
       <Item className="screen-head"><h1>Insights</h1></Item>
       <Item>
         <Tabs label="Period" value={period} onChange={setPeriod} options={[['week', '7 days'], ['month', 'Month'], ['year', 'Year'], ['all', 'All']]} />
@@ -288,7 +288,7 @@ export function Budgets({ state, setBudget }) {
   })();
 
   return (
-    <Screen>
+    <Screen name="budgets">
       <Item className="screen-head"><h1>Budgets</h1></Item>
       <Item className="glass card" style={{ display: 'grid', gap: 10 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
@@ -371,7 +371,7 @@ function BudgetForm({ id, currency, current, onSave }) {
       </div>
       <div className="amount-wrap">
         <span className="cur">{currency}</span>
-        <input className="amount-input" style={{ width: `${Math.max(1, val.length) + 0.6}ch` }} inputMode="decimal" placeholder="0" autoFocus maxLength={18} value={val}
+        <input className="amount-input" style={{ width: `${Math.max(1, val.length) + 0.6}ch` }} inputMode="decimal" placeholder="0" maxLength={18} value={val}
           onChange={(e) => setVal(e.target.value.replace(/[^\d.,]/g, ''))} aria-label="Budget amount" aria-invalid={tried && minor == null} />
       </div>
       <div className="err" style={{ textAlign: 'center' }}>{tried && minor == null && 'Enter an amount greater than 0'}</div>

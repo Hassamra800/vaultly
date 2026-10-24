@@ -1,4 +1,5 @@
 import { useEffect, useRef, useId } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, animate, useReducedMotion, useDragControls } from 'motion/react';
 import { money, catOf } from './lib/core.js';
 
@@ -143,7 +144,9 @@ export function Sheet({ open, onClose, children, label }) {
     };
   }, [open, onClose]);
 
-  return (
+  // Portal to <body>: a sheet must never be trapped in a screen's stacking context (that put the
+  // nav bar and + button on top of the loan form, hiding its Save button).
+  return createPortal(
     <AnimatePresence>
       {open && (
         <>
@@ -160,9 +163,9 @@ export function Sheet({ open, onClose, children, label }) {
             role="dialog"
             aria-modal="true"
             aria-label={label}
-            initial={reduce ? { opacity: 0 } : { y: '100%' }}
+            initial={reduce ? { opacity: 0 } : { y: '115%' }}
             animate={reduce ? { opacity: 1 } : { y: 0 }}
-            exit={reduce ? { opacity: 0 } : { y: '100%', transition: { duration: 0.22, ease: [0.32, 0.72, 0, 1] } }}
+            exit={reduce ? { opacity: 0 } : { y: '115%', transition: { duration: 0.18, ease: [0.32, 0.72, 0, 1] } }}
             transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
             drag="y"
             dragListener={false}
@@ -178,6 +181,7 @@ export function Sheet({ open, onClose, children, label }) {
           </motion.div>
         </>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

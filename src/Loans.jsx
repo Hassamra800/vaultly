@@ -44,7 +44,7 @@ export default function Loans({ state, commit, balance, newOpen, setNewOpen }) {
   };
 
   return (
-    <div className="screen">
+    <div className="screen screen-loans">
       <Item className="screen-head"><h1>Loans</h1></Item>
 
       <Item className="stat-grid">
@@ -148,12 +148,12 @@ function LoanRow({ l, currency, onClick }) {
   );
 }
 
-function AmountInput({ value, onChange, currency, invalid, autoFocus = true }) {
+function AmountInput({ value, onChange, currency, invalid }) {
   return (
     <div className="amount-wrap">
       <span className="cur">{currency}</span>
       <input className="amount-input" style={{ width: `${Math.max(1, value.length) + 0.6}ch` }} inputMode="decimal" placeholder="0" maxLength={18}
-        autoFocus={autoFocus} value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ''))} aria-label="Amount" aria-invalid={invalid} />
+        value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ''))} aria-label="Amount" aria-invalid={invalid} />
     </div>
   );
 }
@@ -185,7 +185,7 @@ function NewLoanForm({ initialDir, loans, currency, balance, onSubmit }) {
       <div className="field">
         <label htmlFor="ln-person">{direction === 'lent' ? 'Who did you lend to?' : 'Who did you borrow from?'}</label>
         <input id="ln-person" className="input" list="ln-names" maxLength={NAME_MAX} autoComplete="off" placeholder="e.g. Ali" value={person}
-          onChange={(e) => setPerson(e.target.value)} aria-invalid={tried && !!err.person} autoFocus />
+          onChange={(e) => setPerson(e.target.value)} aria-invalid={tried && !!err.person} />
         <datalist id="ln-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
         <div className="err">{tried && err.person}</div>
         {existing && (
@@ -195,7 +195,7 @@ function NewLoanForm({ initialDir, loans, currency, balance, onSubmit }) {
         )}
       </div>
       <div className="field">
-        <AmountInput value={amount} onChange={setAmount} currency={currency} invalid={tried && !!err.amount} autoFocus={false} />
+        <AmountInput value={amount} onChange={setAmount} currency={currency} invalid={tried && !!err.amount} />
         <div className="err" style={{ textAlign: 'center' }}>{tried && err.amount}</div>
         <p className="muted" style={{ fontSize: 12, textAlign: 'center' }}>
           {direction === 'lent' ? `Comes out of your balance (${money(Math.max(0, balance), currency)} available)` : 'Gets added to your balance — and shows under “You owe”'}

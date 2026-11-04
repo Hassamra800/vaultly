@@ -73,9 +73,9 @@ function smoothPath(pts) {
 const compactNum = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
 
 /** Spending bars (right axis) + transaction-count curve (left axis); Month = daily, Year = monthly. */
-export function ComboChart({ txns, currency }) {
+export function ComboChart({ txns, currency, today }) {
   const [mode, setMode] = useState('month');
-  const { points, cats } = useMemo(() => comboSeries(txns, mode), [txns, mode]);
+  const { points, cats } = useMemo(() => comboSeries(txns, mode, today), [txns, mode, today]);
   const lastReal = points.findLastIndex((p) => !p.future);
   const [picked, setPicked] = useState(null);
   const active = picked != null && picked < points.length ? picked : lastReal;
@@ -109,7 +109,7 @@ export function ComboChart({ txns, currency }) {
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-        <h3>{mode === 'month' ? 'This month' : 'Last 12 months'}</h3>
+        <h3>{mode === 'month' ? (today ? fmtDate(today, { month: 'long', year: 'numeric' }) : 'This month') : today ? `12 months to ${fmtDate(today, { month: 'short', year: 'numeric' })}` : 'Last 12 months'}</h3>
         <div style={{ width: 150 }}>
           <Tabs label="Chart range" value={mode} onChange={(v) => { setMode(v); setPicked(null); }} options={[['month', 'Month'], ['year', 'Year']]} />
         </div>

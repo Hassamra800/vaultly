@@ -406,3 +406,42 @@ export function balanceProblem(prev, next, currency = 'PKR') {
   if (after >= 0 || after >= before) return '';
   return `Not enough balance — you have ${money(Math.max(0, before), currency)}. Add the money you received first.`;
 }
+
+// ---------- loans as activity ----------
+/** True when a loan entry put money into your pocket (borrowed, or a lent loan coming back). */
+export const loanMoneyIn = (direction, kind) => (direction === 'borrowed') === (kind === 'add');
+
+/**
+ * Flatten every loan entry into an activity row, shaped like a txn (date/createdAt/amount/note)
+ * plus type 'loan'. Derived on the fly, never stored: the loans already move the balance.
+ */
+export function loanActivity(loans) {
+  const out = [];
+  for (const l of loans) {
+    for (const e of l.entries) {
+      out.push({ id: 'loan-' + e.id, type: 'loan', loanId: l.id, direction: l.direction, kind: e.kind, person: l.person, amount: e.amount, note: e.note, date: e.date, createdAt: e.createdAt });
+    }
+  }
+  return out;
+}
+
+/** Totals of loan money that moved inside [from, to]. */
+export function loanFlows(loans, [from, to]) {
+  const f = { lent: 0, gotBack: 0, borrowed: 0, paidBack: 0 };
+  for (const l of loans) {
+    for (const e of l.entries) {
+      if (e.date < from || e.date > to) continue;
+      const k = l.direction === 'lent' ? (e.kind === 'add' ? 'lent' : 'gotBack') : (e.kind === 'add' ? 'borrowed' : 'paidBack');
+      f[k] += e.amount;
+    }
+  }
+  return f;
+}
+
+/** [first, last] day of the month `offset` months before today's (0 = this month). */
+export function monthRange(offset = 0, today = todayISO()) {
+  const [y, m] = today.split('-').map(Number);
+  const first = new Date(Date.UTC(y, m - 1 - offset, 1));
+  const last = new Date(Date.UTC(y, m - offset, 0));
+  return [first.toISOString().slice(0, 10), last.toISOString().slice(0, 10)];
+}

@@ -1,7 +1,7 @@
 import { useMemo, useState, useDeferredValue } from 'react';
 import {
   CATEGORIES, totals, inRange, periodRange, byCategory,
-  budgetStatus, insights, money, parseAmount, loanTotals,
+  budgetStatus, insights, money, parseAmount, loanTotals, loanActivity, loanFlows, monthRange, todayISO,
 } from './lib/core.js';
 import { Icon, Money, TxnRow, Tabs, Progress, CatIcon, CatGlyph, Sheet, fmtDate } from './ui.jsx';
 import { Donut, ComboChart } from './charts.jsx';
@@ -22,7 +22,7 @@ export function Home({ state, balance, user, onAdd, onEdit, go }) {
   const { currency, txns } = state;
   const month = useMemo(() => totals(inRange(txns, periodRange('month'))), [txns]);
   const alerts = useMemo(() => budgetStatus(state).filter((b) => b.ratio >= 0.8), [state]);
-  const recent = useMemo(() => [...txns].sort(sortTxn).slice(0, 6), [txns]);
+  const recent = useMemo(() => [...txns, ...loanActivity(state.loans)].sort(sortTxn).slice(0, 6), [txns, state.loans]);
   const loans = useMemo(() => loanTotals(state.loans), [state.loans]);
   const name = user ? user.charAt(0).toUpperCase() + user.slice(1) : '';
 
@@ -88,7 +88,7 @@ export function Home({ state, balance, user, onAdd, onEdit, go }) {
 
       <Item className="section-title">
         <h2>Recent activity</h2>
-        {txns.length > 0 && <button className="link" onClick={() => go('history')}>See all</button>}
+        {recent.length > 0 && <button className="link" onClick={() => go('history')}>See all</button>}
       </Item>
       <Item className="glass txn-list">
         {recent.length === 0 ? (
@@ -118,10 +118,12 @@ export function History({ state, onEdit }) {
   const dq = useDeferredValue(q.trim().toLowerCase());
 
   const filtered = useMemo(() => {
-    return txns
-      .filter((t) => (type === 'all' || t.type === type) && (cat === 'all' || t.category === cat) && (!dq || t.note.toLowerCase().includes(dq)))
+    const rows = type === 'loan' ? loanActivity(state.loans) : type === 'all' && cat === 'all' ? [...txns, ...loanActivity(state.loans)] : txns;
+    return rows
+      .filter((t) => (type === 'all' || t.type === type) && (cat === 'all' || t.category === cat)
+        && (!dq || t.note.toLowerCase().includes(dq) || t.person?.toLowerCase().includes(dq)))
       .sort(sortTxn);
-  }, [txns, type, cat, dq]);
+  }, [txns, state.loans, type, cat, dq]);
 
   const groups = useMemo(() => {
     const m = new Map();
@@ -133,29 +135,29 @@ export function History({ state, onEdit }) {
     return [...m.entries()];
   }, [filtered, limit]);
 
-  const sum = totals(filtered);
-  const cats = type === 'all' ? [...CATEGORIES.expense, ...CATEGORIES.income] : CATEGORIES[type];
+  const sum = totals(filtered.filter((t) => t.type !== 'loan')); // loans aren't income or spending
+  const cats = type === 'all' ? [...CATEGORIES.expense, ...CATEGORIES.income] : CATEGORIES[type] ?? [];
 
   return (
     <Screen name="history">
       <Item className="screen-head"><h1>History</h1></Item>
       <Item className="input-icon">
         <Icon name="search" />
-        <input className="input glass" type="search" placeholder="Search by purpose…" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" aria-label="Search transactions" maxLength={60} />
+        <input className="input glass" type="search" placeholder="Search by purpose or person…" value={q} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" aria-label="Search transactions" maxLength={60} />
       </Item>
       <Item>
-        <Tabs label="Filter by type" value={type} onChange={(v) => { setType(v); setCat('all'); }} options={[['all', 'All'], ['income', 'Income'], ['expense', 'Expenses']]} />
+        <Tabs label="Filter by type" value={type} onChange={(v) => { setType(v); setCat('all'); }} options={[['all', 'All'], ['income', 'Income'], ['expense', 'Expenses'], ['loan', 'Loans']]} />
       </Item>
-      <Item style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+      {type !== 'loan' && <Item style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
         <select className="input glass" value={cat} onChange={(e) => setCat(e.target.value)} aria-label="Filter by category" style={{ flex: 1 }}>
           <option value="all">All categories</option>
           {cats.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.label}</option>)}
         </select>
-      </Item>
+      </Item>}
       <Item style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 13 }}>
         <span className="badge badge-info">{filtered.length} items</span>
-        <span className="badge badge-success">+{money(sum.income, currency)}</span>
-        <span className="badge badge-critical">−{money(sum.expense, currency)}</span>
+        {type !== 'loan' && <span className="badge badge-success">+{money(sum.income, currency)}</span>}
+        {type !== 'loan' && <span className="badge badge-critical">−{money(sum.expense, currency)}</span>}
       </Item>
       <Item className="glass txn-list">
         {groups.length === 0 ? (
@@ -181,7 +183,16 @@ export function History({ state, onEdit }) {
 export function Insights({ state }) {
   const { currency, txns } = state;
   const [period, setPeriod] = useState('month');
-  const range = useMemo(() => periodRange(period), [period]);
+  const [back, setBack] = useState(0); // months before this one, when period is 'month'
+  const range = useMemo(() => (period === 'month' ? monthRange(back) : periodRange(period)), [period, back]);
+  // oldest month with any data: no paging into empty history
+  const maxBack = useMemo(() => {
+    const first = [...txns, ...loanActivity(state.loans)].reduce((m, t) => (t.date < m ? t.date : m), todayISO());
+    const [y, m] = todayISO().split('-').map(Number), [fy, fm] = first.split('-').map(Number);
+    return (y - fy) * 12 + (m - fm);
+  }, [txns, state.loans]);
+  const flows = useMemo(() => loanFlows(state.loans, range), [state.loans, range]);
+  const monthLabel = fmtDate(range[0], { month: 'long', year: 'numeric' });
   const scoped = useMemo(() => inRange(txns, range), [txns, range]);
   const info = useMemo(() => insights(txns, range), [txns, range]);
   const spend = useMemo(() => byCategory(scoped, 'expense'), [scoped]);
@@ -192,8 +203,15 @@ export function Insights({ state }) {
     <Screen name="insights">
       <Item className="screen-head"><h1>Insights</h1></Item>
       <Item>
-        <Tabs label="Period" value={period} onChange={setPeriod} options={[['week', '7 days'], ['month', 'Month'], ['year', 'Year'], ['all', 'All']]} />
+        <Tabs label="Period" value={period} onChange={(v) => { setPeriod(v); setBack(0); }} options={[['week', '7 days'], ['month', 'Month'], ['year', 'Year'], ['all', 'All']]} />
       </Item>
+      {period === 'month' && (
+        <Item className="glass card month-pick">
+          <button className="icon-btn" aria-label="Previous month" disabled={back >= maxBack} onClick={() => setBack((b) => b + 1)}><Icon name="chevL" /></button>
+          <strong aria-live="polite">{back === 0 ? `This month · ${monthLabel}` : monthLabel}</strong>
+          <button className="icon-btn" aria-label="Next month" disabled={back === 0} onClick={() => setBack((b) => b - 1)}><Icon name="chevR" /></button>
+        </Item>
+      )}
 
       <Item className="stat-grid">
         <div className="glass stat"><small>Received</small><strong className="amt in"><Money value={info.income} currency={currency} /></strong><div className="sub">{earn[0] ? `Mostly ${earn[0].label}` : '—'}</div></div>
@@ -225,7 +243,15 @@ export function Insights({ state }) {
 
 
       <Item className="glass card" style={{ display: 'grid', gap: 10 }}>
-        <ComboChart txns={txns} currency={currency} />
+        {/* a past month: chart that month as if it were 'today' at its last day */}
+        <ComboChart key={back} txns={txns} currency={currency} today={period === 'month' && back ? range[1] : undefined} />
+      </Item>
+
+      <Item className="glass card rank">
+        <h3>Loans</h3>
+        {Object.values(flows).some(Boolean) ? (
+          <LoanFlowChart flows={flows} currency={currency} />
+        ) : <p className="muted" style={{ fontSize: 14 }}>No money lent or borrowed in this period.</p>}
       </Item>
 
       {spend.length > 0 && (
@@ -272,6 +298,25 @@ export function Insights({ state }) {
       )}
     </Screen>
   );
+}
+
+const FLOW_ROWS = [
+  ['lent', 'Lent out', 'var(--critical)', '−'],
+  ['gotBack', 'Got back', 'var(--success)', '+'],
+  ['borrowed', 'Borrowed', 'var(--teal)', '+'],
+  ['paidBack', 'Paid back', 'var(--warning)', '−'],
+];
+function LoanFlowChart({ flows, currency }) {
+  const max = Math.max(...Object.values(flows));
+  return FLOW_ROWS.map(([k, label, color, sign]) => (
+    <div key={k} className="rank-row">
+      <span className={'cat-ico loan-ico ' + (sign === '+' ? 'in' : 'out')} aria-hidden="true"><Icon name="swap" width="16" height="16" /></span>
+      <div className="meta">
+        <div><span>{label}</span><span>{flows[k] ? sign : ''}{money(flows[k], currency)}</span></div>
+        <Progress ratio={flows[k] / max} color={color} />
+      </div>
+    </div>
+  ));
 }
 
 // ================= BUDGETS =================

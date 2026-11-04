@@ -353,3 +353,25 @@ test('balance: loans move cash; balance can never be pushed below zero', () => {
   const neg = { txns: [T({ id: 'exp200', amount: 500, date: d })], loans: [] };
   assert.equal(balanceProblem(neg, { txns: [], loans: [] }), '');
 });
+
+test('loan activity, flows and past-month ranges', () => {
+  const loans = [
+    { id: 'l1abcdef', direction: 'lent', person: 'Ali', entries: [
+      { id: 'e1abcdef', kind: 'add', amount: 5000, note: '', date: '2026-09-05', createdAt: 1 },
+      { id: 'e2abcdef', kind: 'repay', amount: 2000, note: '', date: '2026-10-02', createdAt: 2 }] },
+    { id: 'l2abcdef', direction: 'borrowed', person: 'Sara', entries: [
+      { id: 'e3abcdef', kind: 'add', amount: 3000, note: 'rent', date: '2026-10-20', createdAt: 3 }] },
+  ];
+  const act = core.loanActivity(loans);
+  assert.equal(act.length, 3);
+  assert.ok(act.every((a) => a.type === 'loan' && a.id.startsWith('loan-')));
+  assert.equal(core.loanMoneyIn('lent', 'add'), false);
+  assert.equal(core.loanMoneyIn('lent', 'repay'), true);
+  assert.equal(core.loanMoneyIn('borrowed', 'add'), true);
+  assert.equal(core.loanMoneyIn('borrowed', 'repay'), false);
+  assert.deepEqual(core.loanFlows(loans, ['2026-10-01', '2026-10-31']), { lent: 0, gotBack: 2000, borrowed: 3000, paidBack: 0 });
+  assert.deepEqual(core.monthRange(0, '2026-11-04'), ['2026-11-01', '2026-11-30']);
+  assert.deepEqual(core.monthRange(1, '2026-11-04'), ['2026-10-01', '2026-10-31']);
+  assert.deepEqual(core.monthRange(11, '2026-11-04'), ['2025-12-01', '2025-12-31']);
+  assert.deepEqual(core.monthRange(9, '2026-11-04'), ['2026-02-01', '2026-02-28']);
+});

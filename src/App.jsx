@@ -48,6 +48,7 @@ export default function App() {
   const [tab, setTab] = useState('home');
   const [draft, setDraft] = useState(null);
   const [loanNew, setLoanNew] = useState(null); // null | 'lent' | 'borrowed' | true
+  const [loanFocus, setLoanFocus] = useState(null); // loan id to open when the Loans tab mounts
   const session = useRef(null); // { dek, header } while unlocked
   const saving = useRef(Promise.resolve());
   const dirty = useRef(false);
@@ -250,10 +251,14 @@ export default function App() {
     );
   }
 
+  const go = (t) => { setLoanFocus(null); setTab(t); };
+  // a loan row in the activity list opens that loan in the Loans tab; anything else opens the txn sheet
+  const onEdit = (t) => (t.type === 'loan' ? (setLoanFocus(t.loanId), setTab('loans'), window.scrollTo({ top: 0 })) : setDraft(t));
+
   const screens = {
-    home: <Home state={state} balance={balance} user={session.current?.header.user} onAdd={(type) => setDraft({ type })} onEdit={setDraft} go={setTab} />,
-    loans: <Loans state={state} commit={commit} balance={balance} newOpen={loanNew} setNewOpen={setLoanNew} />,
-    history: <History state={state} onEdit={setDraft} />,
+    home: <Home state={state} balance={balance} user={session.current?.header.user} onAdd={(type) => setDraft({ type })} onEdit={onEdit} go={go} />,
+    loans: <Loans state={state} commit={commit} balance={balance} newOpen={loanNew} setNewOpen={setLoanNew} focusId={loanFocus} />,
+    history: <History state={state} onEdit={onEdit} />,
     insights: <Insights state={state} />,
     budgets: <Budgets state={state} setBudget={setBudget} />,
     settings: (
@@ -291,7 +296,7 @@ export default function App() {
 
       <nav className="nav glass" aria-label="Main">
         {TABS.map(([id, label, icon]) => (
-          <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => { setTab(id); window.scrollTo({ top: 0 }); }}>
+          <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => { go(id); window.scrollTo({ top: 0 }); }}>
             {tab === id && <motion.span layoutId="nav-pill" className="pill" transition={{ type: 'spring', duration: 0.4, bounce: 0.2 }} />}
             <Icon name={icon} />
             {label}

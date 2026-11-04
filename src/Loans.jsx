@@ -22,10 +22,11 @@ function Avatar({ name, size = 42 }) {
 
 const Item = ({ children, ...rest }) => <div {...rest}>{children}</div>;
 
-export default function Loans({ state, commit, balance, newOpen, setNewOpen }) {
+export default function Loans({ state, commit, balance, newOpen, setNewOpen, focusId }) {
   const { currency, loans } = state;
-  const [dir, setDir] = useState('lent');
-  const [openId, setOpenId] = useState(null);
+  // focusId: a loan tapped in Home/History activity -> open its details straight away
+  const [dir, setDir] = useState(() => loans.find((l) => l.id === focusId)?.direction ?? 'lent');
+  const [openId, setOpenId] = useState(focusId ?? null);
   const [showSettled, setShowSettled] = useState(false);
   const totals = useMemo(() => loanTotals(loans), [loans]);
   const list = useMemo(() => loans.filter((l) => l.direction === dir).map((l) => ({ ...l, s: loanSummary(l) })), [loans, dir]);
@@ -166,7 +167,6 @@ function NewLoanForm({ initialDir, loans, currency, balance, onSubmit }) {
   const [date, setDate] = useState(todayISO());
   const [tried, setTried] = useState(false);
   const minor = parseAmount(amount);
-  const names = [...new Set(loans.map((l) => l.person))];
   const existing = loans.find((l) => l.direction === direction && l.person.toLowerCase() === person.trim().toLowerCase());
   const err = {
     person: !person.trim() ? 'Enter a name' : '',
@@ -184,9 +184,8 @@ function NewLoanForm({ initialDir, loans, currency, balance, onSubmit }) {
       <Tabs label="Direction" value={direction} onChange={setDirection} options={[['lent', '↑ I lent'], ['borrowed', '↓ I borrowed']]} />
       <div className="field">
         <label htmlFor="ln-person">{direction === 'lent' ? 'Who did you lend to?' : 'Who did you borrow from?'}</label>
-        <input id="ln-person" className="input" list="ln-names" maxLength={NAME_MAX} autoComplete="off" placeholder="e.g. Ali" value={person}
+        <input id="ln-person" className="input" maxLength={NAME_MAX} autoComplete="off" placeholder="e.g. Ali" value={person}
           onChange={(e) => setPerson(e.target.value)} aria-invalid={tried && !!err.person} />
-        <datalist id="ln-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
         <div className="err">{tried && err.person}</div>
         {existing && (
           <p className="muted" style={{ fontSize: 12 }}>

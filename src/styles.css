@@ -198,6 +198,7 @@ input, textarea, select { font: inherit; font-size: 16px; color: inherit; }
   border-radius: 14px; transition: transform 120ms var(--ease-out);
 }
 .icon-btn:active { transform: scale(0.92); }
+.icon-btn:disabled { opacity: 0.35; pointer-events: none; }
 .icon-btn svg { width: 20px; height: 20px; }
 
 /* ---------- Badges ---------- */
@@ -505,6 +506,10 @@ button.setting:active { background: var(--track); }
 .loan-row .meta { display: grid; gap: 4px; }
 .loan-row .progress { height: 5px; margin-top: 2px; }
 .loan-big { font-family: var(--font-head); font-size: 32px; font-weight: 700; letter-spacing: -0.02em; }
+.loan-ico.in { background: rgba(46, 139, 117, 0.15); color: var(--success); }
+.loan-ico.out { background: rgba(217, 79, 79, 0.14); color: var(--critical); }
+.month-pick { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px; }
+.month-pick strong { font-family: var(--font-head); font-size: 16px; }
 .entry-ico { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 10px; font-weight: 700; }
 .entry-ico.add { background: var(--track); }
 .entry-ico.repay { background: rgba(46, 139, 117, 0.15); color: var(--success); }

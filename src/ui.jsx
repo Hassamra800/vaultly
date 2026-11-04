@@ -1,7 +1,7 @@
 import { useEffect, useRef, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, animate, useReducedMotion, useDragControls } from 'motion/react';
-import { money, catOf } from './lib/core.js';
+import { money, catOf, loanMoneyIn } from './lib/core.js';
 
 // ---------- icons (24px stroke set) ----------
 const P = {
@@ -109,7 +109,26 @@ export function Progress({ ratio, color }) {
 }
 
 // ---------- transaction row ----------
+const LOAN_TITLE = {
+  lent: { add: (p) => `Lent to ${p}`, repay: (p) => `Got back from ${p}` },
+  borrowed: { add: (p) => `Borrowed from ${p}`, repay: (p) => `Paid back to ${p}` },
+};
+
+/** Works for transactions and for loan activity rows (type 'loan', from loanActivity). */
 export function TxnRow({ t, currency, onClick }) {
+  if (t.type === 'loan') {
+    const inflow = loanMoneyIn(t.direction, t.kind);
+    return (
+      <button className="txn" onClick={onClick}>
+        <span className={'cat-ico loan-ico ' + (inflow ? 'in' : 'out')} aria-hidden="true"><Icon name="swap" width="20" height="20" /></span>
+        <span className="meta">
+          <strong>{LOAN_TITLE[t.direction][t.kind](t.person)}</strong>
+          <small>Loan · {fmtDate(t.date)}{t.note ? ` · ${t.note}` : ''}</small>
+        </span>
+        <span className={'amt ' + (inflow ? 'in' : 'out')}>{inflow ? '+' : '−'}{money(t.amount, currency)}</span>
+      </button>
+    );
+  }
   const c = catOf(t.category);
   return (
     <button className="txn" onClick={onClick}>

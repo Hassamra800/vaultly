@@ -3,7 +3,7 @@ import {
   CATEGORIES, totals, inRange, periodRange, byCategory,
   budgetStatus, insights, money, parseAmount, loanTotals, loanActivity, loanFlows, monthRange, todayISO,
 } from './lib/core.js';
-import { Icon, Money, TxnRow, Tabs, Progress, CatIcon, CatGlyph, Sheet, fmtDate } from './ui.jsx';
+import { Icon, Money, TxnRow, Tabs, Progress, CatIcon, CatGlyph, Sheet, fmtDate, isBig } from './ui.jsx';
 import { Donut, ComboChart } from './charts.jsx';
 
 // Entrance is a CSS animation (.screen > *), so no per-item JS animation work on each tab switch.
@@ -25,6 +25,7 @@ export function Home({ state, balance, user, onAdd, onEdit, go }) {
   const recent = useMemo(() => [...txns, ...loanActivity(state.loans)].sort(sortTxn).slice(0, 6), [txns, state.loans]);
   const loans = useMemo(() => loanTotals(state.loans), [state.loans]);
   const name = user ? user.charAt(0).toUpperCase() + user.slice(1) : '';
+  const mon = fmtDate(todayISO(), { month: 'short' });
 
   return (
     <Screen name="home">
@@ -45,30 +46,30 @@ export function Home({ state, balance, user, onAdd, onEdit, go }) {
         <div className="hero-split">
           <div className="hero-chip">
             <span className="ico" style={{ background: 'rgba(45,224,197,.25)', color: '#2de0c5' }}><Icon name="down" /></span>
-            <div style={{ minWidth: 0 }}><small>Received this month</small><strong><Money value={month.income} currency={currency} compact={month.income >= 1e7} /></strong></div>
+            <div style={{ minWidth: 0 }}><small>Received in {mon}</small><strong><Money value={month.income} currency={currency} compact={isBig(month.income)} /></strong></div>
           </div>
           <div className="hero-chip">
             <span className="ico" style={{ background: 'rgba(217,79,79,.25)', color: '#ff8a8a' }}><Icon name="up" /></span>
-            <div style={{ minWidth: 0 }}><small>Spent this month</small><strong><Money value={month.expense} currency={currency} compact={month.expense >= 1e7} /></strong></div>
+            <div style={{ minWidth: 0 }}><small>Spent in {mon}</small><strong><Money value={month.expense} currency={currency} compact={isBig(month.expense)} /></strong></div>
           </div>
         </div>
       </Item>
 
-      <Item style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-        <button className="btn btn-secondary glass" style={{ minHeight: 52 }} onClick={() => onAdd('income')}>
+      <Item className="quick-actions">
+        <button className="btn btn-secondary glass" onClick={() => onAdd('income')}>
           <span style={{ color: 'var(--success)' }}><Icon name="down" /></span> Add income
         </button>
-        <button className="btn btn-secondary glass" style={{ minHeight: 52 }} onClick={() => onAdd('expense')}>
+        <button className="btn btn-secondary glass" onClick={() => onAdd('expense')}>
           <span style={{ color: 'var(--critical)' }}><Icon name="up" /></span> Add expense
         </button>
       </Item>
 
       {alerts.map((b) => (
-        <Item key={b.id} className={'alert ' + (b.ratio >= 1 ? 'alert-critical' : 'alert-warning')}>
+        <Item key={b.id} className={'alert ' + (b.ratio > 1 ? 'alert-critical' : 'alert-warning')}>
           <Icon name="alert" width="18" height="18" style={{ flex: 'none', marginTop: 1 }} />
           <span>
             <strong><CatGlyph c={b} /> {b.label}</strong>{' '}
-            {b.ratio >= 1
+            {b.ratio > 1
               ? `is over budget by ${money(b.used - b.limit, currency)}.`
               : `has used ${Math.round(b.ratio * 100)}% of its monthly budget.`}
           </span>
@@ -208,17 +209,17 @@ export function Insights({ state }) {
       {period === 'month' && (
         <Item className="glass card month-pick">
           <button className="icon-btn" aria-label="Previous month" disabled={back >= maxBack} onClick={() => setBack((b) => b + 1)}><Icon name="chevL" /></button>
-          <strong aria-live="polite">{back === 0 ? `This month · ${monthLabel}` : monthLabel}</strong>
+          <strong aria-live="polite">{monthLabel}</strong>
           <button className="icon-btn" aria-label="Next month" disabled={back === 0} onClick={() => setBack((b) => b - 1)}><Icon name="chevR" /></button>
         </Item>
       )}
 
       <Item className="stat-grid">
-        <div className="glass stat"><small>Received</small><strong className="amt in"><Money value={info.income} currency={currency} /></strong><div className="sub">{earn[0] ? `Mostly ${earn[0].label}` : '—'}</div></div>
-        <div className="glass stat"><small>Spent</small><strong><Money value={info.expense} currency={currency} /></strong><div className="sub">{spend[0] ? `Mostly ${spend[0].label}` : '—'}</div></div>
-        <div className="glass stat"><small>Saved</small><strong style={{ color: info.net < 0 ? 'var(--critical)' : undefined }}><Money value={info.net} currency={currency} /></strong>
+        <div className="glass stat"><small>Received</small><strong className="amt in"><Money value={info.income} currency={currency} compact={isBig(info.income)} /></strong><div className="sub">{earn[0] ? `Mostly ${earn[0].label}` : '—'}</div></div>
+        <div className="glass stat"><small>Spent</small><strong><Money value={info.expense} currency={currency} compact={isBig(info.expense)} /></strong><div className="sub">{spend[0] ? `Mostly ${spend[0].label}` : '—'}</div></div>
+        <div className="glass stat"><small>Saved</small><strong style={{ color: info.net < 0 ? 'var(--critical)' : undefined }}><Money value={info.net} currency={currency} compact={isBig(info.net)} /></strong>
           <div className="sub">{rate == null ? 'No income yet' : `${Math.round(rate * 100)}% of income`}</div></div>
-        <div className="glass stat"><small>Avg. per day</small><strong><Money value={info.avgPerDay} currency={currency} /></strong><div className="sub">{info.count} transactions</div></div>
+        <div className="glass stat"><small>Avg. per day</small><strong><Money value={info.avgPerDay} currency={currency} compact={isBig(info.avgPerDay)} /></strong><div className="sub">{info.count} transactions</div></div>
       </Item>
 
       {rate != null && (
@@ -301,19 +302,19 @@ export function Insights({ state }) {
 }
 
 const FLOW_ROWS = [
-  ['lent', 'Lent out', 'var(--critical)', '−'],
-  ['gotBack', 'Got back', 'var(--success)', '+'],
-  ['borrowed', 'Borrowed', 'var(--teal)', '+'],
-  ['paidBack', 'Paid back', 'var(--warning)', '−'],
+  ['lent', 'Lent out', '−'],
+  ['gotBack', 'Got back', '+'],
+  ['borrowed', 'Borrowed', '+'],
+  ['paidBack', 'Paid back', '−'],
 ];
 function LoanFlowChart({ flows, currency }) {
   const max = Math.max(...Object.values(flows));
-  return FLOW_ROWS.map(([k, label, color, sign]) => (
-    <div key={k} className="rank-row">
+  return FLOW_ROWS.map(([k, label, sign]) => (
+    <div key={k} className="rank-row two">
       <span className={'cat-ico loan-ico ' + (sign === '+' ? 'in' : 'out')} aria-hidden="true"><Icon name="swap" width="16" height="16" /></span>
       <div className="meta">
         <div><span>{label}</span><span>{flows[k] ? sign : ''}{money(flows[k], currency)}</span></div>
-        <Progress ratio={flows[k] / max} color={color} />
+        <Progress ratio={flows[k] / max} color={sign === '+' ? 'var(--success)' : 'var(--critical)'} />
       </div>
     </div>
   ));
@@ -361,8 +362,8 @@ export function Budgets({ state, setBudget }) {
                   <strong>{b.label}</strong>
                   <small>{money(b.used, currency)} of {money(b.limit, currency)}</small>
                 </div>
-                <span className={'badge ' + (b.ratio >= 1 ? 'badge-critical' : b.ratio >= 0.8 ? 'badge-warning' : 'badge-success')}>
-                  {b.ratio >= 1 ? 'Over' : `${money(b.limit - b.used, currency, { compact: true })} left`}
+                <span className={'badge ' + (b.ratio > 1 ? 'badge-critical' : b.ratio >= 0.8 ? 'badge-warning' : 'badge-success')}>
+                  {b.ratio > 1 ? 'Over' : `${money(b.limit - b.used, currency, { compact: true })} left`}
                 </span>
               </div>
               <Progress ratio={b.ratio} />

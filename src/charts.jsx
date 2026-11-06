@@ -45,7 +45,7 @@ export function Donut({ data, currency, total }) {
         </text>
       </svg>
       <div className="legend">
-        {data.slice(0, 6).map((d) => (
+        {data.map((d) => (
           <button key={d.id} className="legend-item" onClick={() => setActive(active === d.id ? null : d.id)} style={{ opacity: active && active !== d.id ? 0.45 : 1, transition: 'opacity 160ms ease' }}>
             <span className="dot" style={{ background: d.color }} />
             <span className="name"><CatGlyph c={d} /> {d.label}</span>
@@ -116,7 +116,7 @@ export function ComboChart({ txns, currency, today }) {
       </div>
       <div className="combo-head">
         <span className="combo-key" style={{ color: 'var(--chart-line)' }}><i className="key-line" />Transactions{mode === 'month' && <small className="muted" style={{ fontWeight: 500 }}> (weekly trend)</small>}</span>
-        <span className="combo-key" style={{ color: '#00A89A' }}>Spent<i className="key-bar" /></span>
+        <span className="combo-key" style={{ color: 'var(--accent)' }}>Spent<i className="key-bar" /></span>
       </div>
       <svg key={mode} className="bars combo" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={mode === 'month' ? 'Daily spending and transactions this month' : 'Monthly spending and transactions, last 12 months'}>
         <defs>

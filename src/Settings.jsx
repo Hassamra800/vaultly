@@ -90,7 +90,7 @@ export default function Settings({ state, update, user, bio, onEnableBio, onDisa
       <div className="glass settings-group">
         <div className="setting">
           <span className="s-ico"><Icon name="user" /></span>
-          <span className="meta"><strong>{user}</strong><small>Data encrypted on this phone (AES-256)</small></span>
+          <span className="meta"><strong>{user}</strong><small>Encrypted on this phone (AES-256)</small></span>
           <span className="badge badge-success">Secured</span>
         </div>
         {bio.supported && (
@@ -137,7 +137,7 @@ export default function Settings({ state, update, user, bio, onEnableBio, onDisa
         </button>
       </div>
 
-      <p className="muted" style={{ fontSize: 12, textAlign: 'center', padding: '4px 20px' }}>
+      <p className="muted" style={{ fontSize: 12, textAlign: 'center', padding: '4px 20px', textWrap: 'balance' }}>
         Your data never leaves this device. No servers, no tracking.<br />
         Back up regularly — uninstalling the app deletes it.
       </p>

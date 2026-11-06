@@ -246,7 +246,7 @@ export default function App() {
           onLegacyUnlocked={(s) => setAuth({ mode: 'setup', pending: s, migrated: true })}
           onErase={eraseAll}
         />
-        <Toaster position="top-center" richColors />
+        <Toaster position="top-center" richColors theme="system" />
       </MotionConfig>
     );
   }
@@ -306,11 +306,11 @@ export default function App() {
 
       <BioOffer open={offerBio} onClose={() => setOfferBio(false)} onEnable={enableBio} />
       <TxnSheet draft={draft} currency={state.currency} balance={balance} onSave={saveTxn} onDelete={deleteTxn} onClose={() => setDraft(null)} />
-      <Toaster position="top-center" richColors closeButton={false} toastOptions={{ style: { borderRadius: 14 } }} offset={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)' }} />
+      <Toaster position="top-center" richColors theme={state.theme} closeButton={false} toastOptions={{ style: { borderRadius: 14 } }} offset={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)' }} />
     </MotionConfig>
   );
 }
 
 const Ambient = () => (
-  <div className="ambient" aria-hidden="true"><span /><span /><span /></div>
+  <div className="ambient" aria-hidden="true" />
 );

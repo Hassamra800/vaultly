@@ -191,7 +191,7 @@ function Login({ blob, onUnlock, onErase }) {
       <div className="lock-logo"><Icon name="lock" /></div>
       <div>
         <h1 className="wordmark" style={{ fontSize: 28 }}>Vaultly</h1>
-        <p className="muted" style={{ fontSize: 14, marginTop: 4 }}>Welcome back{blob.user ? `, ${blob.user}` : ''}</p>
+        <p className="muted" style={{ fontSize: 14, marginTop: 4 }}>Welcome back{blob.user ? <>, <span style={{ textTransform: 'capitalize' }}>{blob.user}</span></> : ''}</p>
       </div>
       {bio && (
         <button type="button" className="bio-btn" onClick={tryBio} disabled={busy} aria-label="Unlock with fingerprint">

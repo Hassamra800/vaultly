@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
-import { addLoanEntry, removeLoanEntry, loanSummary, loanTotals, parseAmount, todayISO, money, personKey, NAME_MAX, NOTE_MAX } from './lib/core.js';
-import { Icon, Money, Tabs, Progress, Sheet, fmtDate } from './ui.jsx';
+import { addLoanEntry, removeLoanEntry, loanSummary, loanTotals, loanMoneyIn, parseAmount, todayISO, money, personKey, NAME_MAX, NOTE_MAX } from './lib/core.js';
+import { Icon, Money, Tabs, Progress, Sheet, fmtDate, isBig } from './ui.jsx';
 
 const WORDS = {
   lent: { add: 'Lent', repay: 'Got back', owes: 'owes you', more: 'Lend more', back: 'Got paid', settle: 'Mark as fully paid' },
@@ -14,7 +14,7 @@ const initials = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w)
 
 function Avatar({ name, size = 42 }) {
   return (
-    <span className="avatar" style={{ width: size, height: size, background: avatarColor(name) + '26', color: avatarColor(name), fontSize: size * 0.38 }} aria-hidden="true">
+    <span className="avatar" style={{ width: size, height: size, background: avatarColor(name) + '26', color: `color-mix(in srgb, ${avatarColor(name)} 60%, var(--text))`, fontSize: size * 0.38 }} aria-hidden="true">
       {initials(name)}
     </span>
   );
@@ -51,18 +51,14 @@ export default function Loans({ state, commit, balance, newOpen, setNewOpen, foc
       <Item className="stat-grid">
         <button className="glass stat loan-stat" onClick={() => setDir('lent')} aria-pressed={dir === 'lent'}>
           <small>You’ll receive</small>
-          <strong className="amt in"><Money value={totals.lent} currency={currency} /></strong>
+          <strong className="amt in"><Money value={totals.lent} currency={currency} compact={isBig(totals.lent)} /></strong>
           <div className="sub">{count('lent')} {count('lent') === 1 ? 'person owes' : 'people owe'} you</div>
         </button>
         <button className="glass stat loan-stat" onClick={() => setDir('borrowed')} aria-pressed={dir === 'borrowed'}>
           <small>You owe</small>
-          <strong style={{ color: totals.borrowed ? 'var(--critical)' : undefined }}><Money value={totals.borrowed} currency={currency} /></strong>
+          <strong style={{ color: totals.borrowed ? 'var(--critical)' : undefined }}><Money value={totals.borrowed} currency={currency} compact={isBig(totals.borrowed)} /></strong>
           <div className="sub">to {count('borrowed')} {count('borrowed') === 1 ? 'person' : 'people'}</div>
         </button>
-      </Item>
-
-      <Item>
-        <Tabs label="Loan type" value={dir} onChange={setDir} options={[['lent', `I lent (${count('lent')})`], ['borrowed', `I borrowed (${count('borrowed')})`]]} />
       </Item>
 
       <Item className="glass txn-list">
@@ -80,7 +76,7 @@ export default function Loans({ state, commit, balance, newOpen, setNewOpen, foc
 
       {settled.length > 0 && (
         <Item>
-          <button className="link" onClick={() => setShowSettled((v) => !v)} style={{ padding: '4px 2px' }}>
+          <button className="link" onClick={() => setShowSettled((v) => !v)}>
             {showSettled ? 'Hide' : 'Show'} settled ({settled.length})
           </button>
           {showSettled && (
@@ -140,10 +136,10 @@ function LoanRow({ l, currency, onClick }) {
         <Avatar name={l.person} />
         <span className="meta">
           <strong>{l.person}</strong>
-          <small>{s.settled ? `Settled · ${fmtDate(s.last)}` : s.repaid ? `${money(s.repaid, currency)} of ${money(s.given, currency)} returned` : `Since ${fmtDate(l.entries[0].date)}`}</small>
+          <small>{s.settled ? `Settled · ${fmtDate(s.last)}` : s.repaid ? `${money(s.repaid, currency)} returned` : `Since ${fmtDate(l.entries[0].date)}`}</small>
           {!s.settled && s.repaid > 0 && <Progress ratio={s.repaid / s.given} color="var(--teal)" />}
         </span>
-        <span className={'amt ' + (l.direction === 'lent' ? 'in' : 'out')}>{s.settled ? '✓' : money(s.outstanding, currency)}</span>
+        <span className={'amt ' + (l.direction === 'lent' ? 'in' : 'out')}>{s.settled ? <Icon name="check" width="20" height="20" aria-label="Settled" /> : money(s.outstanding, currency)}</span>
       </button>
     </div>
   );
@@ -181,7 +177,7 @@ function NewLoanForm({ initialDir, loans, currency, balance, onSubmit }) {
       onSubmit({ direction, person, amount: minor, note, date });
     }}>
       <h2>{direction === 'lent' ? 'Money I lent' : 'Money I borrowed'}</h2>
-      <Tabs label="Direction" value={direction} onChange={setDirection} options={[['lent', '↑ I lent'], ['borrowed', '↓ I borrowed']]} />
+      <Tabs label="Direction" value={direction} onChange={setDirection} options={[['lent', 'I lent'], ['borrowed', 'I borrowed']]} />
       <div className="field">
         <label htmlFor="ln-person">{direction === 'lent' ? 'Who did you lend to?' : 'Who did you borrow from?'}</label>
         <input id="ln-person" className="input" maxLength={NAME_MAX} autoComplete="off" placeholder="e.g. Ali" value={person}
@@ -202,13 +198,13 @@ function NewLoanForm({ initialDir, loans, currency, balance, onSubmit }) {
       </div>
       <div className="field">
         <label htmlFor="ln-note">Note (optional)</label>
-        <input id="ln-note" className="input" maxLength={NOTE_MAX} placeholder="e.g. For his bike repair" value={note} onChange={(e) => setNote(e.target.value)} />
+        <input id="ln-note" className="input" maxLength={NOTE_MAX} placeholder="e.g. Bike repair" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <div className="field">
         <label htmlFor="ln-date">Date</label>
         <input id="ln-date" type="date" className="input" value={date} max={todayISO()} onChange={(e) => setDate(e.target.value)} />
       </div>
-      <button className="btn btn-brand btn-block" style={{ minHeight: 52 }}>{existing ? (direction === 'lent' ? 'Lend more' : 'Borrow more') : 'Save'}</button>
+      <button className="btn btn-brand btn-block sheet-cta" style={{ minHeight: 52 }}>{existing ? (direction === 'lent' ? 'Lend more' : 'Borrow more') : 'Save'}</button>
     </form>
   );
 }
@@ -260,12 +256,12 @@ function LoanDetail({ loan, currency, balance, onEntry, onRemoveEntry, onDelete 
         ) : (
           <motion.div key="actions" style={{ display: 'grid', gap: 10 }} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
             <div style={{ display: 'grid', gridTemplateColumns: s.settled ? '1fr' : '1fr 1fr', gap: 10 }}>
-              {!s.settled && <button className="btn btn-brand" onClick={() => setMode('repay')}><Icon name="down" /> {w.back}</button>}
+              {!s.settled && <button className="btn btn-brand" onClick={() => setMode('repay')}><Icon name={loan.direction === 'lent' ? 'down' : 'up'} /> {w.back}</button>}
               <button className="btn btn-secondary" onClick={() => setMode('add')}><Icon name="plus" /> {w.more}</button>
             </div>
             {!s.settled && (
               <button className="btn btn-ghost btn-block" onClick={() => window.confirm(`${w.settle}: ${money(s.outstanding, currency)}?`) && onEntry({ kind: 'repay', amount: s.outstanding, note: 'Paid in full', date: todayISO() }, 'Marked as fully paid')}>
-                ✓ {w.settle}
+                <Icon name="check" /> {w.settle}
               </button>
             )}
           </motion.div>
@@ -275,19 +271,22 @@ function LoanDetail({ loan, currency, balance, onEntry, onRemoveEntry, onDelete 
       <div>
         <div className="txn-group-label" style={{ padding: '0 2px 6px' }}>History</div>
         <div className="glass txn-list">
-          {history.map((e) => (
-            <div key={e.id} className="txn" style={{ cursor: 'default' }}>
-              <span className={'entry-ico ' + e.kind}>{e.kind === 'add' ? '+' : '↩'}</span>
+          {history.map((e) => {
+            const inflow = loanMoneyIn(loan.direction, e.kind); // same sign and colour as the activity list
+            return (
+            <div key={e.id} className="txn txn-static">
+              <span className={'entry-ico loan-ico ' + (inflow ? 'in' : 'out')} aria-hidden="true"><Icon name={inflow ? 'down' : 'up'} width="16" height="16" /></span>
               <span className="meta">
                 <strong>{e.kind === 'add' ? w.add : w.repay}</strong>
                 <small>{fmtDate(e.date, { day: 'numeric', month: 'short', year: 'numeric' })}{e.note ? ` · ${e.note}` : ''}</small>
               </span>
-              <span className={'amt ' + (e.kind === 'repay' ? 'in' : 'out')}>{e.kind === 'add' ? '' : '−'}{money(e.amount, currency)}</span>
-              <button className="icon-btn" aria-label="Remove entry" style={{ width: 36, height: 36 }} onClick={() => window.confirm('Remove this entry?') && onRemoveEntry(e.id)}>
+              <span className={'amt ' + (inflow ? 'in' : 'out')}>{inflow ? '+' : '−'}{money(e.amount, currency)}</span>
+              <button className="icon-btn" aria-label="Remove entry" style={{ marginRight: -8 }} onClick={() => window.confirm('Remove this entry?') && onRemoveEntry(e.id)}>
                 <Icon name="x" width="16" height="16" />
               </button>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

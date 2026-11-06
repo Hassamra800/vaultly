@@ -23,6 +23,7 @@ const P = {
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
   coin: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .8-3 2s1.3 1.7 3 2 3 .8 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2',
   x: 'M18 6 6 18M6 6l12 12',
+  check: 'M20 6 9 17l-5-5',
   alert: 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',
   shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
   chevL: 'M15 18l-6-6 6-6',
@@ -64,6 +65,9 @@ export function Money({ value, currency, className, sign, compact }) {
   return <span ref={ref} className={className}>{money(prev.current, currency, { sign, compact })}</span>;
 }
 
+/** Above a million, full amounts stop fitting a half-width card: abbreviate rather than cut them off. */
+export const isBig = (minor) => Math.abs(minor) >= 1e8;
+
 /** A category's glyph: its drawn image when it has one, otherwise its emoji. */
 export const CatGlyph = ({ c }) => (c.img ? <img src={c.img} alt="" className="cat-img" draggable="false" /> : c.icon);
 
@@ -95,7 +99,7 @@ export function Tabs({ value, onChange, options, label }) {
 
 export function Progress({ ratio, color }) {
   const r = Math.min(1, Math.max(0, ratio));
-  const c = color ?? (ratio >= 1 ? 'var(--critical)' : ratio >= 0.8 ? 'var(--warning)' : 'var(--teal)');
+  const c = color ?? (ratio > 1 ? 'var(--critical)' : ratio >= 0.8 ? 'var(--warning)' : 'var(--teal)');
   return (
     <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}>
       <motion.div
@@ -151,8 +155,13 @@ export const fmtDate = (iso, opts = { day: 'numeric', month: 'short' }) =>
 export function Sheet({ open, onClose, children, label }) {
   const controls = useDragControls();
   const reduce = useReducedMotion();
+  const sheetRef = useRef(null);
   useEffect(() => {
     if (!open) return;
+    // Move focus to the dialog itself, not a field: keyboard and screen-reader users land inside it
+    // and the Android keyboard stays closed (see the note in TxnSheet).
+    const opener = document.activeElement;
+    sheetRef.current?.focus({ preventScroll: true });
     const onKey = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     const prevOverflow = document.body.style.overflow;
@@ -160,6 +169,7 @@ export function Sheet({ open, onClose, children, label }) {
     return () => {
       window.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
+      opener?.focus?.({ preventScroll: true });
     };
   }, [open, onClose]);
 
@@ -178,6 +188,8 @@ export function Sheet({ open, onClose, children, label }) {
             transition={{ duration: 0.3 }}
           />
           <motion.div
+            ref={sheetRef}
+            tabIndex={-1}
             className="sheet"
             role="dialog"
             aria-modal="true"

@@ -62,7 +62,7 @@ function Form({ draft, currency, balance, onSave, onDelete }) {
         )}
       </div>
 
-      <Tabs label="Type" value={type} onChange={switchType} options={[['expense', '↓ Expense'], ['income', '↑ Income']]} />
+      <Tabs label="Type" value={type} onChange={switchType} options={[['expense', 'Expense'], ['income', 'Income']]} />
 
       <div className="field">
         <label htmlFor="amt" className="sr-only">Amount</label>
@@ -127,7 +127,7 @@ function Form({ draft, currency, balance, onSave, onDelete }) {
         <div className="err">{tried && errors.date}</div>
       </div>
 
-      <button className="btn btn-brand btn-block" type="submit" style={{ minHeight: 52 }}>
+      <button className="btn btn-brand btn-block sheet-cta" type="submit" style={{ minHeight: 52 }}>
         {editing ? 'Save changes' : type === 'income' ? 'Add income' : 'Add expense'}
       </button>
     </form>

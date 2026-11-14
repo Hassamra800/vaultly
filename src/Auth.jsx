@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import * as vault from './lib/vault.js';
 import { bioSupported, bioUnlock } from './lib/biometric.js';
-import { Icon } from './ui.jsx';
+import { Icon, ask } from './ui.jsx';
 
 const EASE = [0.23, 1, 0.32, 1];
 
@@ -212,7 +212,7 @@ function Login({ blob, onUnlock, onErase }) {
         {busy ? 'Unlocking…' : 'Log in'}
       </button>
       <button type="button" className="btn btn-ghost btn-sm"
-        onClick={() => window.confirm('Forgot your password? Your data is encrypted with it, so the only way in is to erase everything on this phone. Continue?') && onErase()}>
+        onClick={async () => (await ask({ title: 'Forgot your password?', body: 'Your data is encrypted with it, so it cannot be recovered. The only way back in is to erase everything on this phone and start again.', action: 'Erase everything', danger: true })) && onErase()}>
         Forgot password?
       </button>
     </Card>
@@ -244,7 +244,7 @@ function Legacy({ blob, onUnlocked, onErase }) {
         value={pin} onChange={(e) => setPin(e.target.value)} disabled={wait > 0} />
       <div className="err" role="alert">{wait > 0 ? `${msg} Try again in ${Math.ceil(wait / 1000)}s.` : msg}</div>
       <button className="btn btn-brand btn-block" disabled={busy || !pin || wait > 0} style={{ minHeight: 50 }}>Continue</button>
-      <button type="button" className="btn btn-ghost btn-sm" onClick={() => window.confirm('Erase all data on this phone?') && onErase()}>Forgot passcode?</button>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={async () => (await ask({ title: 'Erase all data on this phone?', body: 'Without the passcode your data cannot be recovered.', action: 'Erase everything', danger: true })) && onErase()}>Forgot passcode?</button>
     </Card>
   );
 }

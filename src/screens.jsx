@@ -1,4 +1,4 @@
-import { useMemo, useState, useDeferredValue } from 'react';
+import { useMemo, useState, useDeferredValue, useRef, useEffect } from 'react';
 import {
   CATEGORIES, totals, inRange, periodRange, byCategory,
   budgetStatus, insights, money, parseAmount, loanTotals, loanActivity, loanFlows, monthRange, todayISO,
@@ -34,10 +34,7 @@ export function Home({ state, balance, user, onAdd, onEdit, go }) {
           <p className="muted" style={{ fontSize: 14 }}>{greeting()} 👋</p>
           <h1 className="hello">{name ? `Hi, ${name}` : 'Your money'}</h1>
         </div>
-        <span className="brand glass" aria-label="Vaultly">
-          <img src="./icon.svg" alt="" width="22" height="22" />
-          <span className="wordmark">Vaultly</span>
-        </span>
+        <button className="icon-btn glass" aria-label="Settings" onClick={() => go('settings')}><Icon name="gear" /></button>
       </Item>
 
       <Item className="hero">
@@ -45,12 +42,12 @@ export function Home({ state, balance, user, onAdd, onEdit, go }) {
         <div className="balance"><Money value={balance} currency={currency} /></div>
         <div className="hero-split">
           <div className="hero-chip">
-            <span className="ico" style={{ background: 'rgba(45,224,197,.25)', color: '#2de0c5' }}><Icon name="down" /></span>
-            <div style={{ minWidth: 0 }}><small>Received in {mon}</small><strong><Money value={month.income} currency={currency} compact={isBig(month.income)} /></strong></div>
+            <small><Icon name="down" style={{ color: '#2de0c5' }} />Received in {mon}</small>
+            <strong><Money value={month.income} currency={currency} compact={isBig(month.income)} /></strong>
           </div>
           <div className="hero-chip">
-            <span className="ico" style={{ background: 'rgba(217,79,79,.25)', color: '#ff8a8a' }}><Icon name="up" /></span>
-            <div style={{ minWidth: 0 }}><small>Spent in {mon}</small><strong><Money value={month.expense} currency={currency} compact={isBig(month.expense)} /></strong></div>
+            <small><Icon name="up" style={{ color: '#ff8a8a' }} />Spent in {mon}</small>
+            <strong><Money value={month.expense} currency={currency} compact={isBig(month.expense)} /></strong>
           </div>
         </div>
       </Item>
@@ -107,15 +104,18 @@ export function Home({ state, balance, user, onAdd, onEdit, go }) {
   );
 }
 
-const sortTxn = (a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt;
+// ISO dates order correctly as plain strings; localeCompare costs far more across thousands of rows
+const sortTxn = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.createdAt - a.createdAt);
 
 // ================= HISTORY =================
+const PAGE = 60;
 export function History({ state, onEdit }) {
   const { currency, txns } = state;
   const [q, setQ] = useState('');
   const [type, setType] = useState('all');
   const [cat, setCat] = useState('all');
-  const [limit, setLimit] = useState(150);
+  const [limit, setLimit] = useState(PAGE);
+  const more = useRef(null);
   const dq = useDeferredValue(q.trim().toLowerCase());
 
   const filtered = useMemo(() => {
@@ -136,7 +136,17 @@ export function History({ state, onEdit }) {
     return [...m.entries()];
   }, [filtered, limit]);
 
-  const sum = totals(filtered.filter((t) => t.type !== 'loan')); // loans aren't income or spending
+  // Rows are added a page at a time as the end of the list nears the screen: opening History with
+  // years of data costs the same as opening it with a month's.
+  const hasMore = filtered.length > limit;
+  useEffect(() => {
+    if (!hasMore || !more.current) return;
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setLimit((n) => n + PAGE), { rootMargin: '800px' });
+    io.observe(more.current);
+    return () => io.disconnect();
+  }, [hasMore, limit]);
+
+  const sum = useMemo(() => totals(filtered.filter((t) => t.type !== 'loan')), [filtered]); // loans aren't income or spending
   const cats = type === 'all' ? [...CATEGORIES.expense, ...CATEGORIES.income] : CATEGORIES[type] ?? [];
 
   return (
@@ -172,8 +182,8 @@ export function History({ state, onEdit }) {
             </div>
           ))
         )}
-        {filtered.length > limit && (
-          <button className="btn btn-ghost btn-block" onClick={() => setLimit((n) => n + 150)}>Show more ({filtered.length - limit} older)</button>
+        {hasMore && (
+          <button ref={more} className="btn btn-ghost btn-block" onClick={() => setLimit((n) => n + PAGE)}>Show more ({filtered.length - limit} older)</button>
         )}
       </Item>
     </Screen>
@@ -348,7 +358,7 @@ export function Budgets({ state, setBudget }) {
         </div>
         <Progress ratio={totalLimit ? totalUsed / totalLimit : 0} />
         {totalLimit > totalUsed && (
-          <p className="muted" style={{ fontSize: 13 }}>You can spend about <strong style={{ color: 'var(--text)' }}>{money(Math.floor((totalLimit - totalUsed) / daysLeft), currency)}</strong> per day for the rest of the month.</p>
+          <p className="muted" style={{ fontSize: 13 }}>You can spend about <strong style={{ color: 'var(--text)' }}>{money(Math.floor((totalLimit - totalUsed) / daysLeft / 100) * 100, currency)}</strong> per day for the rest of the month.</p>
         )}
       </Item>
 
@@ -415,11 +425,11 @@ function BudgetForm({ id, currency, current, onSave }) {
         <CatIcon id={id} />
         <div><h2>{cat.label}</h2><p className="muted" style={{ fontSize: 13 }}>Monthly spending limit</p></div>
       </div>
-      <div className="amount-wrap">
+      <label className="amount-wrap">
         <span className="cur">{currency}</span>
         <input className="amount-input" style={{ width: `${Math.max(1, val.length) + 0.6}ch` }} inputMode="decimal" placeholder="0" maxLength={18} value={val}
           onChange={(e) => setVal(e.target.value.replace(/[^\d.,]/g, ''))} aria-label="Budget amount" aria-invalid={tried && minor == null} />
-      </div>
+      </label>
       <div className="err" style={{ textAlign: 'center' }}>{tried && minor == null && 'Enter an amount greater than 0'}</div>
       <button className="btn btn-brand btn-block" type="submit" style={{ minHeight: 52 }}>Save budget</button>
       {current && <button type="button" className="btn btn-ghost btn-block danger" onClick={() => onSave(null)}>Remove budget</button>}

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useId } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { motion, AnimatePresence, animate, useReducedMotion, useDragControls } from 'motion/react';
+import { motion, AnimatePresence, animate, useReducedMotion, useDragControls, useMotionValue, useTransform } from 'motion/react';
 import { money, catOf, loanMoneyIn } from './lib/core.js';
 
 // ---------- icons (24px stroke set) ----------
@@ -80,34 +80,24 @@ export function CatIcon({ id, size }) {
   );
 }
 
-// ---------- segmented tabs with sliding active pill ----------
+// ---------- segmented control: the selected pill is CSS (.tabs::before), moved by --i ----------
 export function Tabs({ value, onChange, options, label }) {
-  const id = useId();
   return (
-    <div className="tabs" role="tablist" aria-label={label}>
+    <div className="tabs" role="tablist" aria-label={label} style={{ '--n': options.length, '--i': options.findIndex(([v]) => v === value) }}>
       {options.map(([v, text]) => (
-        <button key={v} role="tab" aria-selected={value === v} onClick={() => onChange(v)}>
-          {value === v && (
-            <motion.span layoutId={id} className="tab-active" transition={{ type: 'spring', duration: 0.35, bounce: 0.15 }} />
-          )}
-          <span>{text}</span>
-        </button>
+        <button key={v} role="tab" aria-selected={value === v} onClick={() => onChange(v)}>{text}</button>
       ))}
     </div>
   );
 }
 
+/** The fill slides in from the left (CSS transition), so its rounded cap keeps its shape at any ratio. */
 export function Progress({ ratio, color }) {
-  const r = Math.min(1, Math.max(0, ratio));
+  const r = Math.min(1, Math.max(0, ratio)) || 0;
   const c = color ?? (ratio > 1 ? 'var(--critical)' : ratio >= 0.8 ? 'var(--warning)' : 'var(--teal)');
   return (
-    <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100)}>
-      <motion.div
-        style={{ background: c }}
-        initial={{ transform: 'scaleX(0)' }}
-        animate={{ transform: `scaleX(${r})` }}
-        transition={{ duration: 0.7, ease: [0.23, 1, 0.32, 1] }}
-      />
+    <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(ratio * 100) || 0}>
+      <div style={{ background: c, transform: `translateX(${(r - 1) * 100}%)` }} />
     </div>
   );
 }
@@ -151,42 +141,67 @@ export function TxnRow({ t, currency, onClick }) {
 export const fmtDate = (iso, opts = { day: 'numeric', month: 'short' }) =>
   new Date(iso + 'T00:00:00').toLocaleDateString(undefined, opts);
 
-// ---------- bottom sheet: drag-to-dismiss with velocity ----------
+// ---------- bottom sheet ----------
+// Opening, dragging and closing are one continuous motion: the sheet follows the finger 1:1, a release
+// continues at the finger's speed, and the backdrop dims with the sheet's position the whole way.
+const SPRING = { type: 'spring', duration: 0.4, bounce: 0 }; // critically damped: settles, never wobbles
+
 export function Sheet({ open, onClose, children, label }) {
   const controls = useDragControls();
   const reduce = useReducedMotion();
+  const layerRef = useRef(null);
   const sheetRef = useRef(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  const y = useMotionValue(0);
+  const height = useRef(1); // measured on open and at each grab, never per frame (a layout read per frame costs frames)
+  const measure = () => { height.current = sheetRef.current?.offsetHeight || 1; };
+  // y is a percentage while opening ("100%" -> 0) and pixels while dragged or thrown: both mean "how far out"
+  const dim = useTransform(y, (v) => 1 - Math.min(1, Math.max(0, typeof v === 'number' ? v / height.current : parseFloat(v) / 100)));
+
   useEffect(() => {
     if (!open) return;
     // Move focus to the dialog itself, not a field: keyboard and screen-reader users land inside it
     // and the Android keyboard stays closed (see the note in TxnSheet).
     const opener = document.activeElement;
+    const layer = layerRef.current;
+    if (layer) layer.style.pointerEvents = ''; // reopened while it was still sliding away
+    measure();
     sheetRef.current?.focus({ preventScroll: true });
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    // Escape (and Android Back, which sends it) closes only the sheet on top: a confirmation
+    // opened over a form must not take the form down with it.
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return;
+      const layers = document.querySelectorAll('.sheet-layer');
+      if (layers[layers.length - 1] === layerRef.current) close.current();
+    };
     window.addEventListener('keydown', onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       window.removeEventListener('keydown', onKey);
+      // Closing never locks the screen: taps go straight through to the app while the sheet slides away.
+      if (layer) layer.style.pointerEvents = 'none';
       document.body.style.overflow = prevOverflow;
       opener?.focus?.({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
 
   // Portal to <body>: a sheet must never be trapped in a screen's stacking context (that put the
   // nav bar and + button on top of the loan form, hiding its Save button).
   return createPortal(
     <AnimatePresence>
       {open && (
-        <>
-          <motion.div
-            className="backdrop"
-            onClick={onClose}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.2 } }}
-            transition={{ duration: 0.3 }}
-          />
+        // Reduced motion: the whole layer cross-fades and nothing slides.
+        <motion.div
+          ref={layerRef}
+          className="sheet-layer"
+          initial={reduce ? { opacity: 0 } : false}
+          animate={{ opacity: 1 }}
+          exit={reduce ? { opacity: 0 } : undefined}
+          transition={{ duration: 0.2 }}
+        >
+          <motion.div className="backdrop" style={{ opacity: dim }} onClick={onClose} />
           <motion.div
             ref={sheetRef}
             tabIndex={-1}
@@ -194,25 +209,57 @@ export function Sheet({ open, onClose, children, label }) {
             role="dialog"
             aria-modal="true"
             aria-label={label}
-            initial={reduce ? { opacity: 0 } : { y: '115%' }}
-            animate={reduce ? { opacity: 1 } : { y: 0 }}
-            exit={reduce ? { opacity: 0 } : { y: '115%', transition: { duration: 0.18, ease: [0.32, 0.72, 0, 1] } }}
-            transition={{ duration: 0.3, ease: [0.32, 0.72, 0, 1] }}
+            style={{ y }}
+            initial={reduce ? false : { y: '100%' }}
+            animate={{ y: 0 }}
+            // pixels, so the spring starts at the exact speed the finger was moving (no seam at release)
+            exit={reduce ? undefined : { y: window.innerHeight, transition: { ...SPRING, duration: 0.3 } }}
+            transition={SPRING}
             drag="y"
             dragListener={false}
             dragControls={controls}
             dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0.05, bottom: 0.9 }}
+            dragElastic={{ top: 0.04, bottom: 1 }} // down: glued to the finger. up: rubber-bands
+            dragTransition={{ bounceStiffness: 420, bounceDamping: 41 }}
+            onDragStart={measure} // the keyboard may have resized the sheet since it opened
             onDragEnd={(_, info) => {
-              if (info.offset.y > 120 || info.velocity.y > 500) onClose();
+              // Decide by where the flick is heading, not where the finger let go (momentum projection):
+              // a short fast flick down closes, and a drag down that ends with a flick up stays open.
+              if (info.offset.y + info.velocity.y * 0.5 > Math.min(height.current / 2, 240)) onClose();
             }}
           >
             <div className="sheet-handle" onPointerDown={(e) => controls.start(e)} aria-hidden="true" />
             <div className="sheet-body">{children}</div>
           </motion.div>
-        </>
+        </motion.div>
       )}
     </AnimatePresence>,
     document.body
+  );
+}
+
+// ---------- in-app confirmation (replaces window.confirm, which shows the browser's own dialog) ----------
+let asker = null;
+/** await ask({ title, body, action, danger }) -> true when confirmed. */
+export const ask = (opts) => (asker ? asker(opts) : Promise.resolve(window.confirm(opts.title)));
+
+export function ConfirmHost() {
+  const [req, setReq] = useState(null);
+  useEffect(() => {
+    asker = (opts) => new Promise((resolve) => setReq({ ...opts, resolve }));
+    return () => { asker = null; };
+  }, []);
+  const done = (ok) => { req?.resolve(ok); setReq(null); };
+  return (
+    <Sheet open={!!req} onClose={() => done(false)} label={req?.title}>
+      {req && (
+        <div className="confirm">
+          <h2>{req.title}</h2>
+          {req.body && <p className="muted">{req.body}</p>}
+          <button className={'btn btn-block ' + (req.danger ? 'btn-destructive' : 'btn-brand')} onClick={() => done(true)}>{req.action}</button>
+          <button className="btn btn-ghost btn-block" onClick={() => done(false)}>Cancel</button>
+        </div>
+      )}
+    </Sheet>
   );
 }

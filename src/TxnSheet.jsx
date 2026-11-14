@@ -65,8 +65,7 @@ function Form({ draft, currency, balance, onSave, onDelete }) {
       <Tabs label="Type" value={type} onChange={switchType} options={[['expense', 'Expense'], ['income', 'Income']]} />
 
       <div className="field">
-        <label htmlFor="amt" className="sr-only">Amount</label>
-        <div className="amount-wrap">
+        <label className="amount-wrap">
           <span className="cur">{currency}</span>
           <input
             id="amt"
@@ -79,9 +78,10 @@ function Form({ draft, currency, balance, onSave, onDelete }) {
             maxLength={18}
             value={amount}
             onChange={(e) => setAmount(e.target.value.replace(/[^\d.,]/g, ''))}
+            aria-label="Amount"
             aria-invalid={tried && !!errors.amount}
           />
-        </div>
+        </label>
         <div className="err" style={{ textAlign: 'center' }}>{tried && errors.amount}</div>
         <AnimatePresence>
           {overspend && (

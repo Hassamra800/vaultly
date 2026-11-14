@@ -1,11 +1,11 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { motion, AnimatePresence, MotionConfig } from 'motion/react';
+import { MotionConfig } from 'motion/react';
 import { Toaster, toast } from 'sonner';
 import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
 import { emptyState, cleanTxn, cashBalance, balanceProblem } from './lib/core.js';
 import * as vault from './lib/vault.js';
-import { Icon } from './ui.jsx';
+import { Icon, ConfirmHost } from './ui.jsx';
 import { Home, History, Insights, Budgets } from './screens.jsx';
 import Settings, { BioOffer } from './Settings.jsx';
 import Loans from './Loans.jsx';
@@ -20,20 +20,26 @@ const TABS = [
   ['loans', 'Loans', 'swap'],
   ['insights', 'Insights', 'chart'],
   ['budgets', 'Budgets', 'target'],
-  ['settings', 'Settings', 'gear'],
-];
+]; // Settings is not a destination you visit daily: it opens from the gear on Home
 
 function useTheme(theme) {
   useEffect(() => {
     const mq = matchMedia('(prefers-color-scheme: dark)');
-    const apply = () => {
-      const dark = theme === 'dark' || (theme === 'system' && mq.matches);
-      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', dark ? '#01121f' : '#e9f3f5'));
+    const root = document.documentElement;
+    const sync = () => {
+      const next = theme === 'dark' || (theme === 'system' && mq.matches) ? 'dark' : 'light';
+      if (root.dataset.theme === next) return;
+      const apply = () => {
+        root.dataset.theme = next;
+        document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', next === 'dark' ? '#01121f' : '#e9f3f5'));
+      };
+      // Cross-fade a real theme change (a hard dark/light flip is a brightness jump); never the first paint.
+      const fade = root.dataset.theme && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      fade ? document.startViewTransition(apply) : apply();
     };
-    apply();
-    mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
   }, [theme]);
 }
 
@@ -246,14 +252,17 @@ export default function App() {
           onLegacyUnlocked={(s) => setAuth({ mode: 'setup', pending: s, migrated: true })}
           onErase={eraseAll}
         />
+        <ConfirmHost />
         <Toaster position="top-center" richColors theme="system" />
       </MotionConfig>
     );
   }
 
-  const go = (t) => { setLoanFocus(null); setTab(t); };
+  const go = (t) => { setLoanFocus(null); setTab(t); window.scrollTo({ top: 0 }); };
   // a loan row in the activity list opens that loan in the Loans tab; anything else opens the txn sheet
   const onEdit = (t) => (t.type === 'loan' ? (setLoanFocus(t.loanId), setTab('loans'), window.scrollTo({ top: 0 })) : setDraft(t));
+
+  const tabIndex = TABS.findIndex(([id]) => id === tab);
 
   const screens = {
     home: <Home state={state} balance={balance} user={session.current?.header.user} onAdd={(type) => setDraft({ type })} onEdit={onEdit} go={go} />,
@@ -265,7 +274,7 @@ export default function App() {
       <Settings
         state={state} update={update} user={session.current?.header.user} bio={bio}
         onEnableBio={enableBio} onDisableBio={disableBio} onChangePassword={changePassword}
-        lockNow={lock} eraseAll={eraseAll}
+        lockNow={lock} eraseAll={eraseAll} onBack={() => go('home')}
       />
     ),
   };
@@ -278,34 +287,29 @@ export default function App() {
         <div key={tab} className="tab-enter">{screens[tab]}</div>
       </main>
 
-      <AnimatePresence>
-        {tab !== 'settings' && (
-          <motion.button
-            className="fab"
-            aria-label={tab === 'loans' ? 'Add loan' : 'Add transaction'}
-            onClick={() => (tab === 'loans' ? setLoanNew(true) : setDraft({ type: 'expense' }))}
-            initial={{ opacity: 0, transform: 'scale(0.8)' }}
-            animate={{ opacity: 1, transform: 'scale(1)' }}
-            exit={{ opacity: 0, transform: 'scale(0.8)' }}
-            transition={{ type: 'spring', duration: 0.35, bounce: 0.25 }}
-          >
-            <Icon name="plus" />
-          </motion.button>
-        )}
-      </AnimatePresence>
+      <div className="ambient ambient-edge" aria-hidden="true" />
 
-      <nav className="nav glass" aria-label="Main">
-        {TABS.map(([id, label, icon]) => (
-          <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => { go(id); window.scrollTo({ top: 0 }); }}>
-            {tab === id && <motion.span layoutId="nav-pill" className="pill" transition={{ type: 'spring', duration: 0.4, bounce: 0.2 }} />}
-            <Icon name={icon} />
-            {label}
-          </button>
-        ))}
-      </nav>
+      <div className="dock">
+        <nav className="nav glass" aria-label="Main" style={{ '--i': tabIndex }} data-none={tabIndex < 0 || undefined}>
+          {TABS.map(([id, label, icon]) => (
+            <button key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => go(id)}>
+              <Icon name={icon} />
+              {label}
+            </button>
+          ))}
+        </nav>
+        <button
+          className="fab"
+          aria-label={tab === 'loans' ? 'Add loan' : 'Add transaction'}
+          onClick={() => (tab === 'loans' ? setLoanNew(true) : setDraft({ type: 'expense' }))}
+        >
+          <Icon name="plus" />
+        </button>
+      </div>
 
       <BioOffer open={offerBio} onClose={() => setOfferBio(false)} onEnable={enableBio} />
       <TxnSheet draft={draft} currency={state.currency} balance={balance} onSave={saveTxn} onDelete={deleteTxn} onClose={() => setDraft(null)} />
+      <ConfirmHost />
       <Toaster position="top-center" richColors theme={state.theme} closeButton={false} toastOptions={{ style: { borderRadius: 14 } }} offset={{ top: 'calc(env(safe-area-inset-top, 0px) + 12px)' }} />
     </MotionConfig>
   );

@@ -1,9 +1,10 @@
 import { useState, useMemo } from 'react';
-import { motion } from 'motion/react';
 import { money, comboSeries } from './lib/core.js';
 import { fmtDate, CatGlyph, Tabs } from './ui.jsx';
 
-const EASE = [0.23, 1, 0.32, 1];
+// Chart entrances are ONE CSS animation per chart (a sweep for the donut, a wipe for the bars), not
+// one JS animation per segment/bar: animating ~40 SVG nodes individually was half the cost of
+// opening Insights.
 
 /** Donut of category shares. data: [{id,label,color,amount,pct}] */
 export function Donut({ data, currency, total }) {
@@ -13,30 +14,35 @@ export function Donut({ data, currency, total }) {
   const sel = data.find((d) => d.id === active);
   return (
     <div className="donut-wrap">
-      <svg viewBox="0 0 140 140" width="150" height="150" role="img" aria-label="Spending by category">
+      {/* key: a new period replays the sweep; tapping a segment does not */}
+      <svg key={total} viewBox="0 0 140 140" width="150" height="150" role="img" aria-label="Spending by category">
+        <defs>
+          <mask id="donutSweep" maskUnits="userSpaceOnUse" x="0" y="0" width="140" height="140">
+            <circle className="donut-sweep" cx="70" cy="70" r={R} fill="none" stroke="#fff" strokeWidth="28" strokeDasharray={`${C} ${C}`} transform="rotate(-90 70 70)" />
+          </mask>
+        </defs>
         <circle cx="70" cy="70" r={R} fill="none" stroke="var(--track)" strokeWidth="18" />
-        {data.map((d, i) => {
-          const len = Math.max(0, d.pct * C - GAP);
-          const el = (
-            <motion.circle
-              key={d.id}
-              cx="70" cy="70" r={R}
-              fill="none"
-              stroke={d.color}
-              strokeWidth={active === d.id ? 22 : 18}
-              strokeDasharray={`${len} ${C}`}
-              strokeDashoffset={-offset}
-              transform="rotate(-90 70 70)"
-              style={{ cursor: 'pointer', transition: 'stroke-width 200ms var(--ease-out)' }}
-              initial={{ strokeDasharray: `0 ${C}` }}
-              animate={{ strokeDasharray: `${len} ${C}` }}
-              transition={{ duration: 0.8, delay: i * 0.06, ease: EASE }}
-              onClick={() => setActive(active === d.id ? null : d.id)}
-            />
-          );
-          offset += d.pct * C;
-          return el;
-        })}
+        <g mask="url(#donutSweep)">
+          {data.map((d) => {
+            const len = Math.max(0, d.pct * C - GAP);
+            const el = (
+              <circle
+                key={d.id}
+                cx="70" cy="70" r={R}
+                fill="none"
+                stroke={d.color}
+                strokeWidth={active === d.id ? 22 : 18}
+                strokeDasharray={`${len} ${C}`}
+                strokeDashoffset={-offset}
+                transform="rotate(-90 70 70)"
+                style={{ cursor: 'pointer', transition: 'stroke-width 200ms var(--ease-out)' }}
+                onClick={() => setActive(active === d.id ? null : d.id)}
+              />
+            );
+            offset += d.pct * C;
+            return el;
+          })}
+        </g>
         <text x="70" y="64" textAnchor="middle" fontSize="10" fill="var(--muted)" className="donut-center">
           {sel ? sel.label : 'Total spent'}
         </text>
@@ -118,7 +124,7 @@ export function ComboChart({ txns, currency, today }) {
         <span className="combo-key" style={{ color: 'var(--chart-line)' }}><i className="key-line" />Transactions{mode === 'month' && <small className="muted" style={{ fontWeight: 500 }}> (weekly trend)</small>}</span>
         <span className="combo-key" style={{ color: 'var(--accent)' }}>Spent<i className="key-bar" /></span>
       </div>
-      <svg key={mode} className="bars combo" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={mode === 'month' ? 'Daily spending and transactions this month' : 'Monthly spending and transactions, last 12 months'}>
+      <svg key={mode} className="bars combo chart-wipe" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={mode === 'month' ? 'Daily spending and transactions this month' : 'Monthly spending and transactions, last 12 months'}>
         <defs>
           <linearGradient id="comboBar" x1="0" x2="0" y1="0" y2="1">
             <stop offset="0" stopColor="#2DE0C5" /><stop offset=".55" stopColor="#04C6BD" /><stop offset="1" stopColor="#00A89A" />
@@ -143,7 +149,6 @@ export function ComboChart({ txns, currency, today }) {
             {i === active && <rect x={cx(i) - slot / 2 + 0.5} y={T} width={slot - 1} height={base - T} rx="4" fill="var(--track)" />}
             {p.spent > 0 && (
               <rect
-                className="bar-grow" style={{ animationDelay: `${Math.min(i * 12, 300)}ms` }}
                 x={cx(i) - bw / 2} y={ySpent(p.spent)} width={bw} height={base - ySpent(p.spent)} rx={bw / 2}
                 fill="url(#comboBar)" opacity={i === active ? 1 : 0.82}
               />
@@ -151,9 +156,8 @@ export function ComboChart({ txns, currency, today }) {
             {p.showLabel && <text x={cx(i)} y={H - 6} textAnchor="middle" fontWeight={i === active ? 700 : 400}>{p.label}</text>}
           </g>
         ))}
-        {area && <motion.path d={area} fill="url(#comboArea)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, delay: 0.25 }} style={{ pointerEvents: 'none' }} />}
-        {line && <motion.path d={line} fill="none" stroke="var(--chart-line)" strokeWidth="2.25" strokeLinecap="round"
-          initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.8, ease: EASE }} style={{ pointerEvents: 'none' }} />}
+        {area && <path d={area} fill="url(#comboArea)" style={{ pointerEvents: 'none' }} />}
+        {line && <path d={line} fill="none" stroke="var(--chart-line)" strokeWidth="2.25" strokeLinecap="round" style={{ pointerEvents: 'none' }} />}
         {pts.map(([px, py], i) => (mode === 'year' || i === active) && (
           <circle key={i} cx={px} cy={py} r={i === active ? 4.5 : 3.2} fill="var(--glass-strong)" stroke="var(--chart-line)" strokeWidth="2" style={{ pointerEvents: 'none' }} />
         ))}

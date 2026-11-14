@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import { addLoanEntry, removeLoanEntry, loanSummary, loanTotals, loanMoneyIn, parseAmount, todayISO, money, personKey, NAME_MAX, NOTE_MAX } from './lib/core.js';
-import { Icon, Money, Tabs, Progress, Sheet, fmtDate, isBig } from './ui.jsx';
+import { Icon, Money, Tabs, Progress, Sheet, ask, fmtDate, isBig } from './ui.jsx';
 
 const WORDS = {
   lent: { add: 'Lent', repay: 'Got back', owes: 'owes you', more: 'Lend more', back: 'Got paid', settle: 'Mark as fully paid' },
@@ -147,11 +147,11 @@ function LoanRow({ l, currency, onClick }) {
 
 function AmountInput({ value, onChange, currency, invalid }) {
   return (
-    <div className="amount-wrap">
+    <label className="amount-wrap">
       <span className="cur">{currency}</span>
       <input className="amount-input" style={{ width: `${Math.max(1, value.length) + 0.6}ch` }} inputMode="decimal" placeholder="0" maxLength={18}
         value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ''))} aria-label="Amount" aria-invalid={invalid} />
-    </div>
+    </label>
   );
 }
 
@@ -223,7 +223,7 @@ function LoanDetail({ loan, currency, balance, onEntry, onRemoveEntry, onDelete 
           <h2 style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{loan.person}</h2>
           <p className="muted" style={{ fontSize: 13 }}>{s.settled ? 'All settled 🎉' : loan.direction === 'lent' ? `${loan.person} ${w.owes}` : `You owe ${loan.person}`}</p>
         </div>
-        <button className="icon-btn danger" aria-label="Delete loan" onClick={() => window.confirm(`Delete everything recorded with ${loan.person}?`) && onDelete()}>
+        <button className="icon-btn danger" aria-label="Delete loan" onClick={onDelete}>{/* undoable, like deleting a transaction */}
           <Icon name="trash" />
         </button>
       </div>
@@ -260,7 +260,7 @@ function LoanDetail({ loan, currency, balance, onEntry, onRemoveEntry, onDelete 
               <button className="btn btn-secondary" onClick={() => setMode('add')}><Icon name="plus" /> {w.more}</button>
             </div>
             {!s.settled && (
-              <button className="btn btn-ghost btn-block" onClick={() => window.confirm(`${w.settle}: ${money(s.outstanding, currency)}?`) && onEntry({ kind: 'repay', amount: s.outstanding, note: 'Paid in full', date: todayISO() }, 'Marked as fully paid')}>
+              <button className="btn btn-ghost btn-block" onClick={async () => (await ask({ title: `${w.settle}?`, body: `This records ${money(s.outstanding, currency)} as paid today.`, action: w.settle })) && onEntry({ kind: 'repay', amount: s.outstanding, note: 'Paid in full', date: todayISO() }, 'Marked as fully paid')}>
                 <Icon name="check" /> {w.settle}
               </button>
             )}
@@ -281,7 +281,7 @@ function LoanDetail({ loan, currency, balance, onEntry, onRemoveEntry, onDelete 
                 <small>{fmtDate(e.date, { day: 'numeric', month: 'short', year: 'numeric' })}{e.note ? ` · ${e.note}` : ''}</small>
               </span>
               <span className={'amt ' + (inflow ? 'in' : 'out')}>{inflow ? '+' : '−'}{money(e.amount, currency)}</span>
-              <button className="icon-btn" aria-label="Remove entry" style={{ marginRight: -8 }} onClick={() => window.confirm('Remove this entry?') && onRemoveEntry(e.id)}>
+              <button className="icon-btn" aria-label="Remove entry" style={{ marginRight: -8 }} onClick={async () => (await ask({ title: 'Remove this entry?', body: `${e.kind === 'add' ? w.add : w.repay} ${money(e.amount, currency)} on ${fmtDate(e.date)}. Your balance is adjusted to match.`, action: 'Remove entry', danger: true })) && onRemoveEntry(e.id)}>
                 <Icon name="x" width="16" height="16" />
               </button>
             </div>

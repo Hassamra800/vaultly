@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { CURRENCIES, toCSV, cleanState, todayISO } from './lib/core.js';
 import { passwordProblem } from './lib/vault.js';
 import { BIO_REASON } from './lib/biometric.js';
-import { Icon, Sheet } from './ui.jsx';
+import { Icon, Sheet, ask } from './ui.jsx';
 import { PasswordField } from './Auth.jsx';
 
 const MAX_IMPORT = 5 * 1024 * 1024;
@@ -25,7 +25,7 @@ async function shareOrDownload(name, text, type) {
 const authError = (err) =>
   err?.message === 'wait' ? 'Too many attempts. Wait a moment and try again.' : err?.message === 'wrong' ? 'Incorrect password.' : err?.message || 'Something went wrong.';
 
-export default function Settings({ state, update, user, bio, onEnableBio, onDisableBio, onChangePassword, lockNow, eraseAll }) {
+export default function Settings({ state, update, user, bio, onEnableBio, onDisableBio, onChangePassword, lockNow, eraseAll, onBack }) {
   const fileRef = useRef(null);
   const [sheet, setSheet] = useState(null); // 'bio' | 'password' | null
 
@@ -45,26 +45,29 @@ export default function Settings({ state, update, user, bio, onEnableBio, onDisa
     const clean = cleanState(parsed);
     const dropped = Array.isArray(parsed?.txns) ? parsed.txns.length - clean.txns.length : 0;
     if (!clean.txns.length && !clean.loans.length) return toast.error('No valid transactions or loans found in that file.');
-    if (!window.confirm(`Replace your current data with ${clean.txns.length} transactions and ${clean.loans.length} loans from this backup?`)) return;
+    if (!(await ask({ title: 'Restore this backup?', body: `It replaces everything in the app now with ${clean.txns.length} transactions and ${clean.loans.length} loans from the file.`, action: 'Replace my data', danger: true }))) return;
     update((s) => ({ ...s, txns: clean.txns, budgets: clean.budgets, currency: clean.currency, loans: clean.loans }));
     toast.success(`Restored ${clean.txns.length} transactions` + (dropped > 0 ? ` (${dropped} invalid skipped)` : ''));
   };
 
-  const erase = () => {
-    if (!window.confirm('Erase ALL transactions, budgets and your account? This cannot be undone.')) return;
-    if (!window.confirm('Are you absolutely sure? Consider exporting a backup first.')) return;
+  const erase = async () => {
+    if (!(await ask({ title: 'Erase all data?', body: 'Every transaction, budget and loan, and your account, are deleted from this phone. This cannot be undone.', action: 'Erase everything', danger: true }))) return;
+    if (!(await ask({ title: 'Are you absolutely sure?', body: 'There is no way to get it back without a backup file.', action: 'Yes, erase it all', danger: true }))) return;
     eraseAll();
   };
 
-  const toggleBio = () => {
-    if (bio.on) return window.confirm('Turn off fingerprint unlock?') && onDisableBio();
+  const toggleBio = async () => {
+    if (bio.on) return (await ask({ title: 'Turn off fingerprint unlock?', body: 'You will type your password each time you open Vaultly.', action: 'Turn off' })) && onDisableBio();
     if (!bio.available) return toast(BIO_REASON[bio.reason] ?? BIO_REASON.unavailable);
     setSheet('bio');
   };
 
   return (
     <div className="screen screen-settings">
-      <div className="screen-head"><h1>Settings</h1></div>
+      <div className="screen-head back">
+        <button className="icon-btn" aria-label="Back to Home" onClick={onBack}><Icon name="chevL" /></button>
+        <h1>Settings</h1>
+      </div>
 
       <div className="section-title"><h2>Preferences</h2></div>
       <div className="glass settings-group">

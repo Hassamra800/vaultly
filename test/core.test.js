@@ -375,3 +375,12 @@ test('loan activity, flows and past-month ranges', () => {
   assert.deepEqual(core.monthRange(11, '2026-11-04'), ['2025-12-01', '2025-12-31']);
   assert.deepEqual(core.monthRange(9, '2026-11-04'), ['2026-02-01', '2026-02-28']);
 });
+
+test('account: a large vault (5,000 transactions) still saves and unlocks', async () => {
+  reset();
+  const txns = Array.from({ length: 5000 }, (_, i) => T({ id: 'big' + String(i).padStart(5, '0'), note: 'Purchase number ' + i }));
+  const state = cleanState({ txns });
+  await vault.createAccount('hassam', 'correct horse 9', state); // threw RangeError when b64 spread the whole buffer
+  const { state: out } = await vault.login('hassam', 'correct horse 9', blobNow());
+  assert.equal(out.txns.length, 5000);
+});

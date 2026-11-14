@@ -20,7 +20,14 @@ export const PW_MIN = 8;
 export const normUser = (u) => String(u ?? '').trim().toLowerCase();
 
 const subtle = globalThis.crypto.subtle;
-const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+// Chunked: spreading a whole buffer into fromCharCode overflows the call stack once the vault
+// passes a few hundred KB (~2,000 transactions), which made every save fail.
+const b64 = (buf) => {
+  const bytes = new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+};
 const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
 

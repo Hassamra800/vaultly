@@ -20,15 +20,18 @@ export const PW_MIN = 8;
 export const normUser = (u) => String(u ?? '').trim().toLowerCase();
 
 const subtle = globalThis.crypto.subtle;
-// Chunked: spreading a whole buffer into fromCharCode overflows the call stack once the vault
-// passes a few hundred KB (~2,000 transactions), which made every save fail.
+// Every save base64-encodes the whole encrypted vault, so this sits on the path of every tap that
+// changes data. Native toBase64/fromBase64 (current Chrome/WebView) is several times faster than the
+// string loop. The loop is chunked: spreading a whole buffer into fromCharCode overflows the call
+// stack once the vault passes a few hundred KB (~2,000 transactions), which made every save fail.
 const b64 = (buf) => {
   const bytes = new Uint8Array(buf);
+  if (bytes.toBase64) return bytes.toBase64();
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
 };
-const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const unb64 = (s) => (Uint8Array.fromBase64 ? Uint8Array.fromBase64(s) : Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
 const rand = (n) => crypto.getRandomValues(new Uint8Array(n));
 
 const store = {

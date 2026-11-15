@@ -139,8 +139,13 @@ export function TxnRow({ t, currency, onClick }) {
   );
 }
 
-export const fmtDate = (iso, opts = { day: 'numeric', month: 'short' }) =>
-  new Date(iso + 'T00:00:00').toLocaleDateString(undefined, opts);
+// toLocaleDateString builds a new formatter on every call, and every list row formats a date: reuse one per format.
+const dateFmts = new Map();
+export const fmtDate = (iso, opts = { day: 'numeric', month: 'short' }) => {
+  const k = JSON.stringify(opts);
+  if (!dateFmts.has(k)) dateFmts.set(k, new Intl.DateTimeFormat(undefined, opts));
+  return dateFmts.get(k).format(new Date(iso + 'T00:00:00'));
+};
 
 // ---------- bottom sheet ----------
 // Opening, dragging and closing are one continuous motion: the sheet follows the finger 1:1, a release

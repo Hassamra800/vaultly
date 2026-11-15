@@ -85,7 +85,7 @@ function Form({ draft, currency, balance, onSave, onDelete }) {
         <div className="err" style={{ textAlign: 'center' }}>{tried && errors.amount}</div>
         <AnimatePresence>
           {overspend && (
-            <motion.div className="alert alert-critical" role="alert" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
+            <motion.div className="alert alert-critical" role="alert" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.18 }}>
               <Icon name="alert" width="18" height="18" />
               <span>Not enough balance — you have {money(Math.max(0, balance + prevAmount), currency)}. Add the money you received first.</span>
             </motion.div>

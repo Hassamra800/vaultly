@@ -87,6 +87,11 @@ export default function Settings({ state, update, user, bio, onEnableBio, onDisa
             <option value="dark">Dark</option>
           </select>
         </div>
+        <button className="setting" role="switch" aria-checked={state.glass !== false} onClick={() => update((s) => ({ ...s, glass: s.glass === false }))}>
+          <span className="s-ico"><Icon name="layers" /></span>
+          <span className="meta"><strong>Frosted glass</strong><small>Blurs what scrolls behind the tab bar. Turn off if scrolling feels slow.</small></span>
+          <span className="switch" aria-checked={state.glass !== false} aria-hidden="true" />
+        </button>
       </div>
 
       <div className="section-title"><h2>Security</h2></div>

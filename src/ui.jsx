@@ -32,6 +32,7 @@ const P = {
   finger: 'M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4M14 13.12c0 2.38 0 6.38-1 8.88M17.29 21.02c.12-.6.43-2.3.5-3.02M2 12a10 10 0 0 1 18-6M2 16h.01M21.8 16c.2-2 .131-5.354 0-6M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2M8.65 22c.21-.66.45-1.32.57-2M9 6.8a6 6 0 0 1 9 5.2v2',
   key: 'M15.5 7.5 19 4M21 2l-9.6 9.6M15.5 7.5l3 3L22 7l-3-3M7.5 21a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11z',
   user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+  layers: 'M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5',
 };
 export function Icon({ name, ...rest }) {
   return (
@@ -55,7 +56,7 @@ export function Money({ value, currency, className, sign, compact }) {
       return;
     }
     const controls = animate(prev.current, value, {
-      duration: 0.35,
+      duration: 0.28,
       ease: [0.23, 1, 0.32, 1],
       onUpdate: (v) => { el.textContent = money(Math.round(v), currency, { sign, compact }); },
     });
@@ -144,7 +145,7 @@ export const fmtDate = (iso, opts = { day: 'numeric', month: 'short' }) =>
 // ---------- bottom sheet ----------
 // Opening, dragging and closing are one continuous motion: the sheet follows the finger 1:1, a release
 // continues at the finger's speed, and the backdrop dims with the sheet's position the whole way.
-const SPRING = { type: 'spring', duration: 0.4, bounce: 0 }; // critically damped: settles, never wobbles
+const SPRING = { type: 'spring', duration: 0.32, bounce: 0 }; // critically damped: settles, never wobbles
 
 export function Sheet({ open, onClose, children, label }) {
   const controls = useDragControls();
@@ -213,7 +214,7 @@ export function Sheet({ open, onClose, children, label }) {
             initial={reduce ? false : { y: '100%' }}
             animate={{ y: 0 }}
             // pixels, so the spring starts at the exact speed the finger was moving (no seam at release)
-            exit={reduce ? undefined : { y: window.innerHeight, transition: { ...SPRING, duration: 0.3 } }}
+            exit={reduce ? undefined : { y: window.innerHeight, transition: { ...SPRING, duration: 0.24 } }}
             transition={SPRING}
             drag="y"
             dragListener={false}

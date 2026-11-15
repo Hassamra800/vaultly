@@ -6,7 +6,7 @@ import {
 import { Icon, Money, TxnRow, Tabs, Progress, CatIcon, CatGlyph, Sheet, fmtDate, isBig } from './ui.jsx';
 import { Donut, ComboChart } from './charts.jsx';
 
-// Entrance is a CSS animation (.screen > *), so no per-item JS animation work on each tab switch.
+// Entrance is one CSS animation on .screen, so no per-item animation work on each tab switch.
 const Item = ({ children, ...rest }) => <div {...rest}>{children}</div>;
 const Screen = ({ children, name }) => (
   <div className={'screen' + (name ? ' screen-' + name : '')}>{children}</div>
@@ -145,6 +145,8 @@ export function History({ state, onEdit }) {
     io.observe(more.current);
     return () => io.disconnect();
   }, [hasMore, limit]);
+
+  useEffect(() => () => setLimit(PAGE), []); // leaving the tab drops the extra pages: coming back shows one page, not 600 rows
 
   const sum = useMemo(() => totals(filtered.filter((t) => t.type !== 'loan')), [filtered]); // loans aren't income or spending
   const cats = type === 'all' ? [...CATEGORIES.expense, ...CATEGORIES.income] : CATEGORIES[type] ?? [];

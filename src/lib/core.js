@@ -40,6 +40,7 @@ export const emptyState = () => ({
   v: 1,
   currency: 'PKR',
   theme: 'system',
+  glass: true, // frosted (blurred) dock + toasts; a Settings switch, in case a phone renders blur slowly
   txns: [],
   budgets: {},
   loans: [],
@@ -100,6 +101,7 @@ export function cleanState(raw) {
   if (!raw || typeof raw !== 'object') return s;
   if (CURRENCIES.includes(raw.currency)) s.currency = raw.currency;
   if (['system', 'light', 'dark'].includes(raw.theme)) s.theme = raw.theme;
+  if (raw.glass === false) s.glass = false;
   const seen = new Set();
   for (const t of Array.isArray(raw.txns) ? raw.txns.slice(0, 50000) : []) {
     const c = cleanTxn(t);

@@ -55,7 +55,7 @@ function Card({ children, onSubmit, shake }) {
         noValidate
         initial={{ opacity: 0, transform: 'scale(0.96)' }}
         animate={{ opacity: 1, transform: 'scale(1)' }}
-        transition={{ duration: 0.4, ease: EASE }}
+        transition={{ duration: 0.28, ease: EASE }}
       >
         <div key={shake} className={shake ? 'shake' : ''} style={{ display: 'grid', gap: 16 }}>{children}</div>
       </motion.form>

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo, Activity, memo } from 'react';
 import { MotionConfig } from 'motion/react';
 import { Toaster, toast } from 'sonner';
 import { Capacitor } from '@capacitor/core';
@@ -21,6 +21,11 @@ const TABS = [
   ['insights', 'Insights', 'chart'],
   ['budgets', 'Budgets', 'target'],
 ]; // Settings is not a destination you visit daily: it opens from the gear on Home
+
+// Screens stay mounted (see <Activity> below) and re-render only when their own data changes: a tab
+// switch or an opening sheet re-renders App, but must not rebuild six screens.
+const [HomeS, LoansS, HistoryS, InsightsS, BudgetsS, SettingsS] = [Home, Loans, History, Insights, Budgets, Settings].map((C) => memo(C));
+const ACTIONS = ['go', 'goHome', 'onAdd', 'onEdit', 'commit', 'setBudget', 'enableBio', 'disableBio', 'changePassword', 'eraseAll'];
 
 function useTheme(theme) {
   useEffect(() => {
@@ -60,6 +65,10 @@ export default function App() {
   const dirty = useRef(false);
   const [bio, setBio] = useState({ supported: bioSupported(), available: false, reason: 'web', on: false });
   const [offerBio, setOfferBio] = useState(false);
+  // What the screens call. The object and its functions never change identity (so memo holds), and
+  // each one runs the handler from the latest render (so none can act on stale state).
+  const live = useRef(null);
+  const act = useMemo(() => Object.fromEntries(ACTIONS.map((k) => [k, (...a) => live.current[k](...a)])), []);
 
   const refreshBio = useCallback(async () => {
     const st = await bioStatus();
@@ -70,6 +79,8 @@ export default function App() {
   }, []);
 
   useTheme(state?.theme ?? 'system');
+  const glass = state?.glass !== false;
+  useEffect(() => { document.documentElement.toggleAttribute('data-glass', glass); }, [glass]);
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -264,17 +275,19 @@ export default function App() {
 
   const tabIndex = TABS.findIndex(([id]) => id === tab);
 
+  live.current = { go, goHome: () => go('home'), onAdd: (type) => setDraft({ type }), onEdit, commit, setBudget, enableBio, disableBio, changePassword, eraseAll };
+  const user = session.current?.header.user;
   const screens = {
-    home: <Home state={state} balance={balance} user={session.current?.header.user} onAdd={(type) => setDraft({ type })} onEdit={onEdit} go={go} />,
-    loans: <Loans state={state} commit={commit} balance={balance} newOpen={loanNew} setNewOpen={setLoanNew} focusId={loanFocus} />,
-    history: <History state={state} onEdit={onEdit} />,
-    insights: <Insights state={state} />,
-    budgets: <Budgets state={state} setBudget={setBudget} />,
+    home: <HomeS state={state} balance={balance} user={user} onAdd={act.onAdd} onEdit={act.onEdit} go={act.go} />,
+    loans: <LoansS key={loanFocus ?? ''} state={state} commit={act.commit} balance={balance} newOpen={loanNew} setNewOpen={setLoanNew} focusId={loanFocus} />,
+    history: <HistoryS state={state} onEdit={act.onEdit} />,
+    insights: <InsightsS state={state} />,
+    budgets: <BudgetsS state={state} setBudget={act.setBudget} />,
     settings: (
-      <Settings
-        state={state} update={update} user={session.current?.header.user} bio={bio}
-        onEnableBio={enableBio} onDisableBio={disableBio} onChangePassword={changePassword}
-        lockNow={lock} eraseAll={eraseAll} onBack={() => go('home')}
+      <SettingsS
+        state={state} update={update} user={user} bio={bio}
+        onEnableBio={act.enableBio} onDisableBio={act.disableBio} onChangePassword={act.changePassword}
+        lockNow={lock} eraseAll={act.eraseAll} onBack={act.goHome}
       />
     ),
   };
@@ -283,8 +296,9 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <Ambient />
       <main className="app">
-        {/* No exit animation to wait for: the new tab appears on the same frame as the tap. */}
-        <div key={tab} className="tab-enter">{screens[tab]}</div>
+        {/* Every screen stays mounted: hidden ones render in idle time and keep their state, so a tab
+            switch only has to show a screen that is already built (no re-render, no exit to wait for). */}
+        {Object.entries(screens).map(([id, el]) => <Activity key={id} mode={tab === id ? 'visible' : 'hidden'}>{el}</Activity>)}
       </main>
 
       <div className="ambient ambient-edge" aria-hidden="true" />

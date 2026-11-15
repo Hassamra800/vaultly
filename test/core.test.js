@@ -50,6 +50,9 @@ test('cleanState: whitelist rebuild blocks prototype pollution and junk', () => 
   assert.equal({}.p2, undefined);
   assert.equal(s.currency, 'PKR');
   assert.equal(s.theme, 'system');
+  assert.equal(s.glass, true, 'glass defaults on');
+  assert.equal(cleanState({ glass: false }).glass, false);
+  assert.equal(cleanState({ glass: 'no' }).glass, true, 'only a real false turns it off');
   assert.equal(s.txns.length, 1, 'duplicate ids dropped');
   assert.deepEqual(Object.keys(s.txns[0]).sort(), ['amount', 'category', 'createdAt', 'date', 'id', 'note', 'type']);
   assert.deepEqual(s.budgets, { food: 100 });

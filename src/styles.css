@@ -32,8 +32,13 @@
   --bg: #e9f3f5;
   --text: var(--deep);
   --muted: var(--slate);
-  --glass: rgba(255, 255, 255, 0.66);
-  --glass-strong: #fafdfd; /* opaque: nav and sheets sit over text, and there is no blur to hide it */
+  /* Glass = a pane lit from above: brighter at the top, a bright rim where the edge catches light. */
+  --glass: rgba(255, 255, 255, 0.48);
+  --glass-hi: rgba(255, 255, 255, 0.8);
+  --glass-shine: rgba(255, 255, 255, 0.9);
+  --rim: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.5) 34%, rgba(255, 255, 255, 0.28) 66%, rgba(255, 255, 255, 0.8));
+  --frost: rgba(250, 253, 253, 0.6); /* fill of a surface that really blurs what is behind it */
+  --glass-strong: #fafdfd; /* opaque: sheets hold text fields, and a live blur under a caret re-runs on every blink */
   --glass-border: rgba(255, 255, 255, 0.75);
   --hairline: rgba(1, 55, 101, 0.08);
   --shadow: 0 1px 2px rgba(1, 55, 101, 0.04), 0 8px 24px -8px rgba(1, 55, 101, 0.14);
@@ -41,6 +46,7 @@
   --blob-a: rgba(4, 198, 189, 0.45);
   --blob-b: rgba(51, 120, 179, 0.32);
   --blob-c: rgba(45, 224, 197, 0.35);
+  --blob-d: rgba(51, 120, 179, 0.2);
   --input-bg: rgba(255, 255, 255, 0.7);
   --track: rgba(1, 55, 101, 0.08);
   --chart-line: #013765;
@@ -52,7 +58,11 @@
   --bg: #01121f;
   --text: #e8f1f4;
   --muted: #8fa6b8;
-  --glass: rgba(255, 255, 255, 0.075);
+  --glass: rgba(255, 255, 255, 0.04);
+  --glass-hi: rgba(255, 255, 255, 0.105);
+  --glass-shine: rgba(255, 255, 255, 0.11);
+  --rim: linear-gradient(145deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.08) 34%, rgba(255, 255, 255, 0.04) 66%, rgba(255, 255, 255, 0.18));
+  --frost: rgba(9, 32, 52, 0.54);
   --glass-strong: #092034;
   --success: #4fd1b0;
   --warning-text: #f2b84b;
@@ -66,6 +76,7 @@
   --blob-a: rgba(4, 198, 189, 0.28);
   --blob-b: rgba(1, 55, 101, 0.7);
   --blob-c: rgba(51, 120, 179, 0.3);
+  --blob-d: rgba(45, 224, 197, 0.14);
   --input-bg: rgba(255, 255, 255, 0.06);
   --track: rgba(255, 255, 255, 0.08);
   --chart-line: #8fb8dc;
@@ -121,6 +132,7 @@ input, textarea { caret-color: var(--accent); }
     radial-gradient(60vmax 60vmax at 0% 0%, var(--blob-a), transparent 70%),
     radial-gradient(70vmax 70vmax at 100% 100%, var(--blob-b), transparent 70%),
     radial-gradient(40vmax 40vmax at 60% 45%, var(--blob-c), transparent 70%),
+    radial-gradient(46vmax 46vmax at 105% 8%, var(--blob-d), transparent 70%),
     var(--bg);
 }
 /* Scroll edge effect: a second copy of the very same background, masked down to the top and bottom
@@ -135,13 +147,50 @@ input, textarea { caret-color: var(--accent); }
 }
 
 /* ---------- Glass ---------- */
+/* Cards only ever sit over the soft static gradient, and blurring a gradient gives the same gradient
+   back. So cards get the glass LOOK (translucent fill, lit rim, top shine) with no backdrop-filter at
+   all: it costs nothing while scrolling. Real blur is kept for the few surfaces content actually
+   passes behind (the dock, toasts) - see "Frosted" below. */
 .glass {
-  background: var(--glass);
-  border: 1px solid var(--glass-border);
+  border: 1px solid transparent;
+  background: linear-gradient(180deg, var(--glass-hi), var(--glass)) padding-box, var(--rim) border-box;
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow), inset 0 1px 0 var(--glass-shine);
 }
-/* Glass = translucent fill over the soft static gradient (no backdrop-filter; see Entrances below). */
+
+/* ---------- Frosted: real backdrop blur, only where content passes behind ----------
+   Settings > Frosted glass sets data-glass on <html>. Off = the opaque surfaces below this block. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  /* ONE blurred region for the whole dock row (tabs, the gap, the + button), so nothing sharp shows
+     in the gap and the browser blurs a single small rectangle per frame. */
+  :root[data-glass] .dock::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 24px;
+    -webkit-backdrop-filter: blur(16px) saturate(170%); backdrop-filter: blur(16px) saturate(170%);
+  }
+  :root[data-glass] .nav { background: linear-gradient(var(--frost), var(--frost)) padding-box, var(--rim) border-box; }
+  /* Lists stay readable through the glass, then fade out behind the dock's lower half. */
+  :root[data-glass] .ambient-edge {
+    --edge: linear-gradient(to bottom,
+      #000 env(safe-area-inset-top, 0px), transparent calc(env(safe-area-inset-top, 0px) + 20px),
+      transparent calc(100% - env(safe-area-inset-bottom, 0px) - 82px), #000 calc(100% - env(safe-area-inset-bottom, 0px) - 12px));
+  }
+  /* Text on glass needs more contrast than text on a solid bar: whatever scrolls behind changes its backdrop. */
+  :root[data-glass] .nav button:not([aria-current]) { color: color-mix(in srgb, var(--text) 74%, transparent); }
+  /* While a sheet is open the dock is dimmed and out of reach, and a blur that sits under a text
+     field is recomputed on every caret blink (what made typing lag before). Park it until the sheet goes. */
+  :root[data-glass] body:has(> .sheet-layer) .dock::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :root[data-glass] body:has(> .sheet-layer) .nav { background: linear-gradient(var(--glass-strong), var(--glass-strong)) padding-box, var(--rim) border-box; }
+  :root[data-glass] [data-sonner-toast] { -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%); }
+  :root[data-glass] [data-sonner-toast]:not([data-type]), :root[data-glass] [data-sonner-toast][data-type='default'] { background: color-mix(in srgb, var(--normal-bg) 84%, transparent); }
+  :root[data-glass] [data-sonner-toast][data-type='success'] { background: color-mix(in srgb, var(--success-bg) 84%, transparent); }
+  :root[data-glass] [data-sonner-toast][data-type='error'] { background: color-mix(in srgb, var(--error-bg) 86%, transparent); }
+  /* the system asks for less transparency: solid surfaces, no blur */
+  @media (prefers-reduced-transparency: reduce) {
+    :root[data-glass] .dock::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+    :root[data-glass] .nav { background: var(--glass-strong); }
+    :root[data-glass] [data-sonner-toast] { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  }
+}
 
 
 /* ---------- Shell ---------- */
@@ -182,9 +231,10 @@ input, textarea { caret-color: var(--accent); }
   content: ''; position: absolute; z-index: -1;
   top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 5);
   border-radius: 18px;
-  background: rgba(4, 198, 189, 0.14);
+  background: linear-gradient(180deg, rgba(4, 198, 189, 0.24), rgba(4, 198, 189, 0.1));
+  box-shadow: inset 0 1px 0 var(--glass-shine), inset 0 0 0 1px rgba(4, 198, 189, 0.16);
   transform: translateX(calc(var(--i) * 100%));
-  transition: transform 300ms var(--ease-drawer), opacity 160ms ease;
+  transition: transform 220ms var(--ease-drawer), opacity 140ms ease;
 }
 .nav[data-none]::before { opacity: 0; }
 .nav button {
@@ -194,7 +244,7 @@ input, textarea { caret-color: var(--accent); }
   color: var(--muted);
   border-radius: 18px;
   min-width: 0;
-  transition: color 160ms ease, transform 120ms var(--ease-out);
+  transition: color 120ms ease, transform 120ms var(--ease-out);
 }
 .nav button:active { transform: scale(0.94); }
 .nav button[aria-current='page'] { color: var(--accent); }
@@ -256,6 +306,7 @@ input, textarea { caret-color: var(--accent); }
   padding: 4px;
   border-radius: var(--radius-button);
   background: var(--track);
+  box-shadow: inset 0 1px 2px rgba(2, 31, 54, 0.08);
 }
 .tabs::before {
   content: ''; position: absolute; z-index: -1;
@@ -264,14 +315,14 @@ input, textarea { caret-color: var(--accent); }
   background: var(--seg);
   box-shadow: 0 1px 2px rgba(2, 31, 54, 0.12), 0 3px 8px -2px rgba(2, 31, 54, 0.12);
   transform: translateX(calc(var(--i) * 100%));
-  transition: transform 280ms var(--ease-drawer);
+  transition: transform 200ms var(--ease-drawer);
 }
 .tabs button {
   min-height: 36px; padding: 0 6px;
   font-size: 13px; font-weight: 600;
   color: var(--muted);
   border-radius: 10px;
-  transition: color 160ms ease;
+  transition: color 120ms ease;
 }
 .tabs button[aria-selected='true'] { color: var(--text); }
 
@@ -324,6 +375,9 @@ input, textarea { caret-color: var(--accent); }
   padding: 10px 12px; border-radius: 16px;
   transition: background-color 160ms ease, transform 120ms var(--ease-out);
 }
+/* Insights is a tall stack of charts: a card that is off screen skips style, layout and paint, and
+   its chart draws in when you scroll to it. (Phone/tablet stack only: not inside the desktop columns.) */
+@media (max-width: 999px) { .screen-insights > .card:not(.month-pick) { content-visibility: auto; contain-intrinsic-size: auto 280px; } }
 /* long lists: the browser skips layout and paint for rows that are off screen */
 button.txn { content-visibility: auto; contain-intrinsic-size: auto 62px; }
 .txn.txn-static .meta small { white-space: normal; } /* loan history: show the whole note */
@@ -345,7 +399,7 @@ button.txn { content-visibility: auto; contain-intrinsic-size: auto 62px; }
 
 /* ---------- Progress ---------- */
 .progress { height: 8px; border-radius: 99px; background: var(--track); overflow: hidden; }
-.progress > div { height: 100%; border-radius: inherit; transition: transform 600ms var(--ease-out); }
+.progress > div { height: 100%; border-radius: inherit; transition: transform 420ms var(--ease-out); }
 @starting-style { .progress > div { transform: translateX(-100%) !important; } } /* fills in on first paint; !important outranks the inline value */
 
 .budget-row { display: grid; gap: 8px; padding: 14px 16px; transition: background-color 160ms ease; }
@@ -410,8 +464,8 @@ select.input { padding-right: 34px; background-image: linear-gradient(45deg, tra
 .chip .e { font-size: 22px; line-height: 1; }
 .chip[aria-pressed='true'] { border-color: var(--teal); background: rgba(4, 198, 189, 0.14); box-shadow: 0 0 0 1px var(--teal) inset; }
 
-.switch { position: relative; width: 46px; height: 28px; flex: none; border-radius: 99px; background: rgba(64, 91, 112, 0.4); transition: background-color 200ms ease; }
-.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform 220ms var(--ease-out); }
+.switch { position: relative; width: 46px; height: 28px; flex: none; border-radius: 99px; background: rgba(64, 91, 112, 0.4); transition: background-color 160ms ease; }
+.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform 160ms var(--ease-out); }
 .switch[aria-checked='true'] { background: var(--teal); }
 .switch[aria-checked='true']::after { transform: translateX(18px); }
 
@@ -427,7 +481,7 @@ select.input { padding-right: 34px; background-image: linear-gradient(45deg, tra
   background: var(--glass-strong);
   border: 1px solid var(--glass-border);
   border-bottom: 0;
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-lg), inset 0 1px 0 var(--glass-shine);
 }
 /* 28px tall grab strip across the full width (was 19px): easy to catch with a thumb */
 .sheet-handle { padding: 10px 0 13px; margin-bottom: -9px; position: relative; z-index: 2; display: grid; place-items: center; touch-action: none; cursor: grab; }
@@ -455,8 +509,8 @@ select.input { padding-right: 34px; background-image: linear-gradient(45deg, tra
 /* ---------- Charts ---------- */
 .donut-wrap { display: grid; grid-template-columns: 150px 1fr; gap: 16px; align-items: center; }
 .donut-center { font-family: var(--font-head); }
-.legend { display: grid; gap: 4px; min-width: 0; }
-.legend-item { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; width: 100%; text-align: left; padding: 4px 0; }
+.legend { display: grid; min-width: 0; }
+.legend-item { display: flex; align-items: center; gap: 8px; font-size: 13px; min-width: 0; width: 100%; min-height: 32px; text-align: left; transition: opacity 160ms ease; } /* rows touch: no dead gaps between targets */
 .legend-item .dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
 .legend-item .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .legend-item .pct { color: var(--muted); font-weight: 600; }
@@ -508,6 +562,12 @@ button.setting:disabled { opacity: 0.5; cursor: not-allowed; background: none; }
   20%, 60% { transform: translateX(-8px); }
   40%, 80% { transform: translateX(8px); }
 }
+
+/* A press shows on the next frame; only the release eases back. (A quick tap is over in ~80ms: at
+   the full duration its feedback had barely started before the finger was gone.) */
+button:active { transition-duration: 60ms; }
+/* theme cross-fade */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; }
 
 /* ---------- Hover (pointer devices only) ---------- */
 @media (hover: hover) and (pointer: fine) {
@@ -616,18 +676,14 @@ button.setting:disabled { opacity: 0.5; cursor: not-allowed; background: none; }
    every keystroke/caret blink inside sheets, which made typing feel laggy. */
 /* fill-mode backwards (not both): once finished, the animation must leave no transform/opacity behind,
    or every screen becomes a stacking context that traps fixed-position children. */
-.tab-enter { animation: fade-in 140ms ease-out backwards; }
-.screen > * { animation: rise 220ms var(--ease-out) backwards; }
-.screen > *:nth-child(2) { animation-delay: 20ms; }
-.screen > *:nth-child(3) { animation-delay: 40ms; }
-.screen > *:nth-child(4) { animation-delay: 60ms; }
-.screen > *:nth-child(n + 5) { animation-delay: 80ms; }
-@keyframes fade-in { from { opacity: 0; } }
-@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+/* A tab switch happens dozens of times a day: one short move for the whole screen (one layer), no
+   stagger to sit through. It replays each time a kept-alive screen is shown again. */
+.screen { animation: rise 150ms var(--ease-out) backwards; }
+@keyframes rise { from { opacity: 0; transform: translateY(5px); } }
 /* charts draw in left to right / clockwise: one animated element each */
-.chart-wipe { animation: chart-wipe 650ms var(--ease-out) backwards; }
+.chart-wipe { animation: chart-wipe 420ms var(--ease-out) backwards; }
 @keyframes chart-wipe { from { clip-path: inset(-12px 100% -12px -12px); } to { clip-path: inset(-12px); } }
-.donut-sweep { animation: donut-sweep 750ms var(--ease-out) backwards; }
+.donut-sweep { animation: donut-sweep 480ms var(--ease-out) backwards; }
 @keyframes donut-sweep { from { stroke-dasharray: 0 400; } }
 
 /* ---------- Responsive ----------

@@ -36,7 +36,7 @@ function useTheme(theme) {
       if (root.dataset.theme === next) return;
       const apply = () => {
         root.dataset.theme = next;
-        document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', next === 'dark' ? '#01121f' : '#e9f3f5'));
+        document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', next === 'dark' ? '#02242e' : '#b2dfe9'));
       };
       // Cross-fade a real theme change (a hard dark/light flip is a brightness jump); never the first paint.
       const fade = root.dataset.theme && document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches;

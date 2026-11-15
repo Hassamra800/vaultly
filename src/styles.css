@@ -3,15 +3,16 @@
   --navy: #013765;
   --teal: #04c6bd;
   --deep: #021f36;
-  --slate: #405b70;
+  --slate: #3a5266;
   --mist: #f2f7f8;
-  /* kit status hues, darkened just enough to pass 4.5:1 as text on light surfaces */
-  --success: #1f7a65;
+  /* kit status hues, deepened until they pass 4.5:1 as text on the most tinted glass and backdrop
+     (text over a see-through surface needs more contrast than text on a white card) */
+  --success: #17604f;
   --warning: #f2b84b;
-  --warning-text: #8a5e00;
-  --critical: #c73e3e;
-  --info: #2a6699;
-  --accent: #00736d; /* teal for text and icons: raw --teal is only 2:1 on light surfaces */
+  --warning-text: #7a5200;
+  --critical: #a82c2c;
+  --info: #255c8c;
+  --accent: #005a55; /* teal for text and icons: raw --teal is only 2:1 on light surfaces */
   --on-brand: var(--deep); /* text on the teal gradient: white is only 2:1 */
   --brand-grad: linear-gradient(135deg, #2de0c5 0%, #04c6bd 50%, #00a89a 100%);
 
@@ -29,24 +30,29 @@
   --font-head: 'Poppins', var(--font-body);
 
   /* light theme surfaces */
-  --bg: #e9f3f5;
+  --bg: #dfecf3;
   --text: var(--deep);
   --muted: var(--slate);
-  /* Glass = a pane lit from above: brighter at the top, a bright rim where the edge catches light. */
-  --glass: rgba(255, 255, 255, 0.48);
-  --glass-hi: rgba(255, 255, 255, 0.8);
-  --glass-shine: rgba(255, 255, 255, 0.9);
-  --rim: linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(255, 255, 255, 0.5) 34%, rgba(255, 255, 255, 0.28) 66%, rgba(255, 255, 255, 0.8));
-  --frost: rgba(250, 253, 253, 0.6); /* fill of a surface that really blurs what is behind it */
+  /* Glass = a pane lit from above. It is translucent enough that the coloured backdrop tints it
+     (that tint, shifting as a card scrolls, is what makes it read as glass and not a white card),
+     with a specular sheen across the top-left, a bright top edge and a shaded bottom edge. */
+  --glass: rgba(255, 255, 255, 0.34);
+  --glass-hi: rgba(255, 255, 255, 0.62);
+  --glass-sheen: rgba(255, 255, 255, 0.4);
+  --glass-shine: rgba(255, 255, 255, 0.95);
+  --glass-low: rgba(1, 55, 101, 0.05);
+  --frost: rgba(255, 255, 255, 0.4); /* fill of a surface that really blurs what is behind it */
   --glass-strong: #fafdfd; /* opaque: sheets hold text fields, and a live blur under a caret re-runs on every blink */
-  --glass-border: rgba(255, 255, 255, 0.75);
+  --glass-border: rgba(255, 255, 255, 0.6);
   --hairline: rgba(1, 55, 101, 0.08);
-  --shadow: 0 1px 2px rgba(1, 55, 101, 0.04), 0 8px 24px -8px rgba(1, 55, 101, 0.14);
-  --shadow-lg: 0 24px 48px -16px rgba(1, 55, 101, 0.28);
-  --blob-a: rgba(4, 198, 189, 0.45);
-  --blob-b: rgba(51, 120, 179, 0.32);
-  --blob-c: rgba(45, 224, 197, 0.35);
-  --blob-d: rgba(51, 120, 179, 0.2);
+  --shadow: 0 1px 1px rgba(1, 55, 101, 0.05), 0 10px 28px -12px rgba(1, 55, 101, 0.3);
+  --shadow-lg: 0 28px 56px -20px rgba(1, 55, 101, 0.42);
+  /* backdrop orbs: glass needs colour behind it to show */
+  --blob-a: rgba(4, 198, 189, 0.56);   /* teal, top left */
+  --blob-b: rgba(40, 106, 190, 0.42);  /* deep blue, bottom left */
+  --blob-c: rgba(45, 224, 197, 0.4);   /* aqua, middle right */
+  --blob-d: rgba(72, 140, 236, 0.4);   /* azure, top right */
+  --blob-e: rgba(255, 178, 112, 0.34); /* one warm glow, bottom right: keeps it from being all mint */
   --input-bg: rgba(255, 255, 255, 0.7);
   --track: rgba(1, 55, 101, 0.08);
   --chart-line: #013765;
@@ -57,17 +63,18 @@
 :root[data-theme='dark'] {
   --bg: #01121f;
   --text: #e8f1f4;
-  --muted: #8fa6b8;
-  --glass: rgba(255, 255, 255, 0.04);
+  --muted: #9fb5c6;
+  --glass: rgba(255, 255, 255, 0.05);
   --glass-hi: rgba(255, 255, 255, 0.105);
-  --glass-shine: rgba(255, 255, 255, 0.11);
-  --rim: linear-gradient(145deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.08) 34%, rgba(255, 255, 255, 0.04) 66%, rgba(255, 255, 255, 0.18));
+  --glass-sheen: rgba(255, 255, 255, 0.04);
+  --glass-shine: rgba(255, 255, 255, 0.16);
+  --glass-low: rgba(0, 0, 0, 0.22);
   --frost: rgba(9, 32, 52, 0.54);
   --glass-strong: #092034;
   --success: #4fd1b0;
   --warning-text: #f2b84b;
-  --critical: #ff8080;
-  --info: #6fb1e8;
+  --critical: #ff8f8f;
+  --info: #82bcee;
   --accent: #04c6bd;
   --glass-border: rgba(255, 255, 255, 0.1);
   --hairline: rgba(255, 255, 255, 0.07);
@@ -77,6 +84,7 @@
   --blob-b: rgba(1, 55, 101, 0.7);
   --blob-c: rgba(51, 120, 179, 0.3);
   --blob-d: rgba(45, 224, 197, 0.14);
+  --blob-e: rgba(255, 178, 112, 0.07);
   --input-bg: rgba(255, 255, 255, 0.06);
   --track: rgba(255, 255, 255, 0.08);
   --chart-line: #8fb8dc;
@@ -129,10 +137,11 @@ input, textarea { caret-color: var(--accent); }
 .ambient {
   position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(60vmax 60vmax at 0% 0%, var(--blob-a), transparent 70%),
-    radial-gradient(70vmax 70vmax at 100% 100%, var(--blob-b), transparent 70%),
-    radial-gradient(40vmax 40vmax at 60% 45%, var(--blob-c), transparent 70%),
-    radial-gradient(46vmax 46vmax at 105% 8%, var(--blob-d), transparent 70%),
+    radial-gradient(56vmax 56vmax at -8% -6%, var(--blob-a), transparent 70%),
+    radial-gradient(46vmax 46vmax at 108% 4%, var(--blob-d), transparent 70%),
+    radial-gradient(38vmax 38vmax at 84% 46%, var(--blob-c), transparent 70%),
+    radial-gradient(60vmax 60vmax at -10% 98%, var(--blob-b), transparent 70%),
+    radial-gradient(42vmax 42vmax at 106% 102%, var(--blob-e), transparent 70%),
     var(--bg);
 }
 /* Scroll edge effect: a second copy of the very same background, masked down to the top and bottom
@@ -147,16 +156,21 @@ input, textarea { caret-color: var(--accent); }
 }
 
 /* ---------- Glass ---------- */
-/* Cards only ever sit over the soft static gradient, and blurring a gradient gives the same gradient
-   back. So cards get the glass LOOK (translucent fill, lit rim, top shine) with no backdrop-filter at
+/* Cards only ever sit over the soft static backdrop, and blurring soft orbs gives the same soft orbs
+   back. So cards get the glass LOOK (see-through fill, sheen, lit edges) with no backdrop-filter at
    all: it costs nothing while scrolling. Real blur is kept for the few surfaces content actually
-   passes behind (the dock, toasts) - see "Frosted" below. */
+   passes behind (the dock, toasts) - see "Frosted" below.
+   The fill is the ONLY thing under the content: an opaque-ish layer beneath it (the old gradient rim
+   was painted across the whole card) is what made light-theme cards plain white. */
 .glass {
-  border: 1px solid transparent;
-  background: linear-gradient(180deg, var(--glass-hi), var(--glass)) padding-box, var(--rim) border-box;
+  border: 1px solid var(--glass-border);
+  background:
+    linear-gradient(125deg, var(--glass-sheen), transparent 58%) 0 0 / 100% 240px no-repeat,
+    linear-gradient(180deg, var(--glass-hi), var(--glass));
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow), inset 0 1px 0 var(--glass-shine);
+  box-shadow: var(--shadow), inset 0 1px 0 var(--glass-shine), inset 0 -1px 0 var(--glass-low);
 }
+.btn.glass, .chip.glass { background: linear-gradient(180deg, var(--glass-hi), var(--glass)); }
 
 /* ---------- Frosted: real backdrop blur, only where content passes behind ----------
    Settings > Frosted glass sets data-glass on <html>. Off = the opaque surfaces below this block. */
@@ -165,9 +179,9 @@ input, textarea { caret-color: var(--accent); }
      in the gap and the browser blurs a single small rectangle per frame. */
   :root[data-glass] .dock::before {
     content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 24px;
-    -webkit-backdrop-filter: blur(16px) saturate(170%); backdrop-filter: blur(16px) saturate(170%);
+    -webkit-backdrop-filter: blur(18px) saturate(180%); backdrop-filter: blur(18px) saturate(180%);
   }
-  :root[data-glass] .nav { background: linear-gradient(var(--frost), var(--frost)) padding-box, var(--rim) border-box; }
+  :root[data-glass] .nav { background: linear-gradient(180deg, var(--glass-sheen), transparent 60%), var(--frost); }
   /* Lists stay readable through the glass, then fade out behind the dock's lower half. */
   :root[data-glass] .ambient-edge {
     --edge: linear-gradient(to bottom,
@@ -179,7 +193,7 @@ input, textarea { caret-color: var(--accent); }
   /* While a sheet is open the dock is dimmed and out of reach, and a blur that sits under a text
      field is recomputed on every caret blink (what made typing lag before). Park it until the sheet goes. */
   :root[data-glass] body:has(> .sheet-layer) .dock::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  :root[data-glass] body:has(> .sheet-layer) .nav { background: linear-gradient(var(--glass-strong), var(--glass-strong)) padding-box, var(--rim) border-box; }
+  :root[data-glass] body:has(> .sheet-layer) .nav { background: var(--glass-strong); }
   :root[data-glass] [data-sonner-toast] { -webkit-backdrop-filter: blur(16px) saturate(160%); backdrop-filter: blur(16px) saturate(160%); }
   :root[data-glass] [data-sonner-toast]:not([data-type]), :root[data-glass] [data-sonner-toast][data-type='default'] { background: color-mix(in srgb, var(--normal-bg) 84%, transparent); }
   :root[data-glass] [data-sonner-toast][data-type='success'] { background: color-mix(in srgb, var(--success-bg) 84%, transparent); }
@@ -334,9 +348,11 @@ input, textarea { caret-color: var(--accent); }
   border-radius: var(--radius-xl);
   color: #fff;
   background:
-    radial-gradient(120% 140% at 100% 0%, rgba(45, 224, 197, 0.55) 0%, transparent 55%),
+    radial-gradient(120% 140% at 100% 0%, rgba(45, 224, 197, 0.6) 0%, transparent 55%),
+    radial-gradient(90% 110% at 0% 100%, rgba(72, 140, 236, 0.32) 0%, transparent 60%),
     linear-gradient(140deg, #013765 0%, #021f36 100%);
-  box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.16); /* top edge catches the light */
+  box-shadow: 0 30px 50px -22px rgba(1, 55, 101, 0.6), 0 10px 22px -12px rgba(4, 198, 189, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.07); /* lit top edge, faint glass ring, a teal glow underneath */
   isolation: isolate;
 }
 .hero::after { /* glass sheen */
@@ -349,8 +365,9 @@ input, textarea { caret-color: var(--accent); }
 .hero-chip {
   display: grid; gap: 4px;
   padding: 12px 14px; border-radius: 16px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.07));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
   min-width: 0;
 }
 .hero-chip small { display: flex; align-items: center; gap: 5px; font-size: 12px; opacity: 0.85; white-space: nowrap; }
@@ -386,6 +403,7 @@ button.txn { content-visibility: auto; contain-intrinsic-size: auto 62px; }
   width: 42px; height: 42px; flex: none;
   display: grid; place-items: center;
   font-size: 20px; border-radius: 13px;
+  box-shadow: inset 0 1px 0 var(--glass-shine), inset 0 0 0 1px var(--glass-sheen);
 }
 .txn .meta { flex: 1; min-width: 0; }
 .txn .meta strong { display: block; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -412,11 +430,12 @@ button.txn { content-visibility: auto; contain-intrinsic-size: auto 62px; }
 
 /* ---------- Alerts ---------- */
 .alert { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 16px; font-size: 14px; border: 1px solid; }
-.alert-warning { background: linear-gradient(rgba(242, 184, 75, 0.16), rgba(242, 184, 75, 0.16)), var(--glass-strong); border-color: rgba(242, 184, 75, 0.5); }
+.alert { box-shadow: var(--shadow), inset 0 1px 0 var(--glass-shine); } /* tinted glass, same material as the cards */
+.alert-warning { background: linear-gradient(rgba(242, 184, 75, 0.2), rgba(242, 184, 75, 0.12)), linear-gradient(180deg, var(--glass-hi), var(--glass)); border-color: rgba(242, 184, 75, 0.45); }
 .alert-warning > svg { color: var(--warning-text); }
-.alert-critical { background: linear-gradient(rgba(217, 79, 79, 0.12), rgba(217, 79, 79, 0.12)), var(--glass-strong); border-color: rgba(217, 79, 79, 0.4); }
+.alert-critical { background: linear-gradient(rgba(217, 79, 79, 0.16), rgba(217, 79, 79, 0.09)), linear-gradient(180deg, var(--glass-hi), var(--glass)); border-color: rgba(217, 79, 79, 0.34); }
 .alert-critical > svg { color: var(--critical); }
-.alert-info { background: linear-gradient(rgba(51, 120, 179, 0.1), rgba(51, 120, 179, 0.1)), var(--glass-strong); border-color: rgba(51, 120, 179, 0.3); }
+.alert-info { background: linear-gradient(rgba(51, 120, 179, 0.14), rgba(51, 120, 179, 0.08)), linear-gradient(180deg, var(--glass-hi), var(--glass)); border-color: rgba(51, 120, 179, 0.28); }
 .alert-info > svg { color: var(--info); }
 
 /* ---------- Forms ---------- */
